@@ -1,0 +1,14 @@
+<svg class="radar-base" viewBox="0 0 900 640" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Stylized construction fleet map of Austin" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <pattern id="radarBlocks" width="112" height="88" patternTransform="rotate(-17)" patternUnits="userSpaceOnUse"><rect width="112" height="88" fill="#182226"></rect><rect x="5" y="5" width="48" height="36" rx="2" fill="#222e31"></rect><rect x="59" y="5" width="48" height="36" rx="2" fill="#202c2f"></rect><rect x="5" y="46" width="102" height="36" rx="2" fill="#202c2f"></rect><path d="M0 43h112M56 0v43M0 0v88" stroke="#354347" stroke-width="2"></path></pattern>
+              </defs>
+              <g id="radarZoomLayer"><rect width="900" height="640" fill="url(#radarBlocks)"></rect>
+                <path d="M-30 485Q130 515 285 400T500 365T745 205T940 170" fill="none" stroke="#142b34" stroke-width="42"></path><path d="M-30 485Q130 515 285 400T500 365T745 205T940 170" fill="none" stroke="#24434b" stroke-width="23"></path>
+                <path d="M610 -30 475 680M-40 180 940 500" stroke="#46504f" stroke-width="17"></path><path d="M610 -30 475 680M-40 180 940 500" stroke="#8b806b" stroke-width="2" opacity=".6"></path>
+                <path d="M-20 65 930 345M120 -30 310 680M800 -20 660 680" stroke="#465154" fill="none" stroke-width="8"></path><path d="M-20 65 930 345M120 -30 310 680M800 -20 660 680" stroke="#77817d" fill="none" stroke-width="1"></path>
+                <g id="radarGeofences" style="display: block;"><path d="m125 150 155-40 55 130-155 42z" fill="#78bd8f" fill-opacity=".08" stroke="#78bd8f" stroke-width="2" stroke-dasharray="8 6"></path><path d="m610 350 150 40-32 125-150-42z" fill="#3b82f6" fill-opacity=".07" stroke="#3b82f6" stroke-width="2" stroke-dasharray="8 6"></path><path d="m390 475 110-18 28 98-112 24z" fill="#ff924d" fill-opacity=".06" stroke="#c98c5e" stroke-width="2" stroke-dasharray="8 6"></path></g>
+                <path id="radarRoute" d="m220 190 45 100 250 85 105 40" fill="none" stroke="#eeb26d" stroke-width="4" stroke-dasharray="10 8" opacity=".9"></path>
+                <g fill="#9aadb2" font-size="13" font-family="Inter, sans-serif" letter-spacing="2"><text x="180" y="135">METRO RAIL PHASE 4B</text><text x="610" y="330">DOWNTOWN TOWER SITE 12</text><text x="55" y="560">NORTH AUSTIN</text><text x="700" y="105">ROUND ROCK</text><text x="350" y="610">WALNUT CREEK</text><text x="420" y="270" transform="rotate(16 420 270)">EAST PARMER LANE</text></g>
+                <rect x="548" y="230" width="30" height="22" rx="4" fill="#344b59" stroke="#748b94"></rect><text x="563" y="245" fill="#d3e0e4" text-anchor="middle" font-size="12">35</text>
+              </g>
+            </svg>

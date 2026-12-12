@@ -1,0 +1,2651 @@
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YARDLINE™ | Industrial Fleet Command & Telematics SaaS</title>
+  <!-- Website Favicon -->
+  <link rel="icon" type="image/png" href=" https://i.postimg.cc/Kv57DRWr/favicon.png">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            command: {
+              950: '#080C14',
+              900: '#0D131F',
+              850: '#121A2B',
+              800: '#182238',
+              700: '#22304D',
+              600: '#32456C',
+            },
+            hazard: {
+              500: '#FF5500',
+              600: '#E04B00',
+              400: '#FF7326',
+              glow: 'rgba(255, 85, 0, 0.35)',
+            },
+            status: {
+              active: '#10B981',
+              idle: '#F59E0B',
+              warning: '#F97316',
+              critical: '#EF4444',
+              offline: '#6B7280'
+            }
+          },
+          fontFamily: {
+            mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #080C14; }
+    ::-webkit-scrollbar-thumb { background: #22304D; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #FF5500; }
+    
+    .hud-border {
+      border: 1px solid rgba(50, 69, 108, 0.45);
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+    }
+    .hud-border-hazard {
+      border-color: rgba(255, 85, 0, 0.5);
+      box-shadow: 0 0 15px rgba(255, 85, 0, 0.15);
+    }
+    .hazard-stripe {
+      background: repeating-linear-gradient(
+        -45deg,
+        #121A2B,
+        #121A2B 12px,
+        #182238 12px,
+        #182238 24px
+      );
+    }
+    .pulse-radar {
+      position: relative;
+    }
+    .pulse-radar::after {
+      content: '';
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 100%; height: 100%;
+      border-radius: 9999px;
+      border: 1px solid #FF5500;
+      animation: ripple 2.2s ease-out infinite;
+    }
+    @keyframes ripple {
+      0% { width: 10px; height: 10px; opacity: 1; }
+      100% { width: 44px; height: 44px; opacity: 0; }
+    }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: #0D131F !important;
+      color: #F3F4F6 !important;
+      border: 1px solid #22304D;
+      border-radius: 8px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.8);
+    }
+    /* Hide Leaflet default attribution clean aesthetic */
+    .leaflet-control-attribution { font-size: 9px !important; background: rgba(13,19,31,0.8) !important; color: #64748B !important; }
+    .leaflet-control-attribution a { color: #FF5500 !important; }
+
+    /* API-key-free illustrative fleet radar: local SVG map, no external map tiles */
+    .yardline-radar{position:relative;overflow:hidden;background:#111a20;isolation:isolate;min-height:560px;color:#e5edf0}
+    .radar-base{position:absolute;inset:0;width:100%;height:100%}
+    #radarZoomLayer{transform-box:fill-box;transform-origin:center;transition:transform .2s ease}
+    .radar-sites span{position:absolute;color:#b8c7cb;font-size:9px;letter-spacing:1.4px;font-weight:700;text-shadow:0 1px 4px #000;white-space:nowrap}
+    .radar-markers{position:absolute;inset:0;pointer-events:none}
+    .radar-pin{position:absolute;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:9px;border:2px solid var(--pin-color,#10b981);background:#0d131f;color:var(--pin-color,#10b981);display:grid;place-items:center;box-shadow:0 0 14px #000b;cursor:pointer;pointer-events:auto;transition:left .8s ease,top .8s ease,transform .15s ease;z-index:5}
+    .radar-pin:hover,.radar-pin.selected{transform:translate(-50%,-50%) scale(1.13);box-shadow:0 0 0 5px #ffffff18,0 0 18px #000}
+    .radar-pin i{font-size:14px}.radar-pin .radar-pin-label{position:absolute;left:39px;top:7px;background:#0d131fdd;border:1px solid #40515a;border-radius:4px;padding:3px 6px;color:#e5edf0;font:10px 'JetBrains Mono',monospace;white-space:nowrap}
+    .radar-toolbar{position:absolute;top:14px;left:14px;display:flex;align-items:center;gap:7px;z-index:8;flex-wrap:wrap}
+    .radar-chip{border:1px solid #52636a;background:#101b22eF;color:#dbe6e9;border-radius:7px;padding:7px 10px;font-size:11px;font-weight:700}.radar-chip.active{border-color:#d49a42;color:#ffd58b;background:#46351dba}.radar-live{font:10px 'JetBrains Mono',monospace;color:#5ee0ad;background:#0b2824e8;padding:7px 10px;border-radius:7px}.radar-live i{font-size:8px;margin-right:5px}
+    .radar-zoom{position:absolute;right:14px;top:14px;display:grid;gap:4px;z-index:8}.radar-zoom button{width:34px;height:34px;border:1px solid #53636a;background:#101b22ed;color:white;border-radius:7px;font-size:20px}
+    .radar-detail{position:absolute;right:16px;bottom:42px;width:min(300px,calc(100% - 32px));padding:14px;border:1px solid #46575f;border-left:3px solid #ff8b28;border-radius:11px;background:#0d131fee;box-shadow:0 12px 30px #0008;z-index:8}.radar-detail h3{font-size:13px;font-weight:800;color:#fff}.radar-detail p{font-size:10px;color:#9fb0b7;margin-top:6px}.radar-detail p i{margin-right:5px}.radar-stats{display:flex;justify-content:space-between;margin:12px 0;color:#aebdc2;font-size:10px}.radar-stats b{color:#fff;margin-left:3px}.radar-detail>button{width:100%;padding:8px;border-radius:6px;background:#ff8b16;color:#101820;font-size:11px;font-weight:800}
+    .radar-legend{position:absolute;left:12px;right:12px;bottom:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;color:#a9bbc0;font-size:9px;z-index:7;text-shadow:0 1px 3px #000}.radar-legend span{display:flex;align-items:center;gap:5px}.radar-legend i{display:inline-block;width:8px;height:8px;border-radius:50%}
+    @media(max-width:700px){.yardline-radar{min-height:570px}.radar-detail{bottom:45px;right:10px}.radar-toolbar{max-width:calc(100% - 65px)}.radar-sites span{font-size:7px}.radar-legend{gap:8px;font-size:8px}}
+
+  </style>
+</head>
+
+<body class="bg-command-950 text-slate-100 font-sans antialiased min-h-screen flex overflow-hidden selection:bg-hazard-500 selection:text-white">
+
+  <!-- ==================== SIDEBAR ==================== -->
+  <aside id="sidebar" class="w-64 bg-command-900 border-r border-command-800 flex flex-col z-30 transition-all duration-300 select-none shrink-0">
+    <!-- Brand / Logo Area -->
+    <div class="h-16 flex items-center justify-between px-5 border-b border-command-800 bg-command-950/60">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded bg-hazard-500 flex items-center justify-center font-black text-black text-xl shadow-[0_0_12px_rgba(255,85,0,0.4)]">
+          <i class="fa-solid fa-shapes text-command-950"></i>
+        </div>
+        <div>
+          <span class="font-extrabold tracking-wider text-lg text-white font-mono">YARD<span class="text-hazard-500">LINE</span></span>
+          <span class="block text-[9px] uppercase tracking-widest text-slate-400 font-semibold">FLEET COMMAND v4.8</span>
+        </div>
+      </div>
+      <button id="sidebarToggle" class="text-slate-400 hover:text-white lg:hidden">
+        <i class="fa-solid fa-bars text-lg"></i>
+      </button>
+    </div>
+
+    <!-- Active Jobsite Quick Badge -->
+    <div class="p-3 mx-3 my-2 rounded-lg bg-command-850/80 border border-command-700/60 flex items-center justify-between text-xs">
+      <div class="flex items-center gap-2 truncate">
+        <span class="w-2 h-2 rounded-full bg-status-active animate-pulse"></span>
+        <div class="truncate">
+          <p class="text-[10px] text-slate-400 uppercase font-mono tracking-wider">Active Workspace</p>
+          <p class="font-semibold text-slate-200 truncate">Vanguard Infra Metro 4B</p>
+        </div>
+      </div>
+      <i class="fa-solid fa-satellite-dish text-hazard-500 text-xs"></i>
+    </div>
+
+    <!-- Navigation Menu -->
+    <nav class="flex-1 overflow-y-auto px-3 py-2 space-y-1" id="navContainer">
+      <p class="px-3 pt-2 pb-1 text-[10px] font-mono uppercase tracking-wider text-slate-500">Fleet Operations</p>
+      
+      <button onclick="switchScreen('dashboard')" class="nav-item active w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-all group bg-command-800 text-white border-l-4 border-hazard-500">
+        <i class="fa-solid fa-chart-line text-hazard-500 group-hover:scale-110 transition-transform w-5 text-center"></i>
+        <span>Command Center</span>
+        <span class="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-hazard-500/20 text-hazard-400 font-mono font-bold">LIVE</span>
+      </button>
+
+      <button onclick="switchScreen('liveMap')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-slate-300 hover:bg-command-800 hover:text-white transition-all group">
+        <i class="fa-solid fa-map-location-dot text-slate-400 group-hover:text-hazard-500 transition-colors w-5 text-center"></i>
+        <span>Live GPS & Tracking</span>
+        <span class="ml-auto flex h-2 w-2 relative">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-hazard-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-hazard-500"></span>
+        </span>
+      </button>
+
+      <button onclick="switchScreen('assetInventory')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-slate-300 hover:bg-command-800 hover:text-white transition-all group">
+        <i class="fa-solid fa-truck-monster text-slate-400 group-hover:text-hazard-500 transition-colors w-5 text-center"></i>
+        <span>Asset Inventory</span>
+        <span class="ml-auto text-xs font-mono text-slate-400">142</span>
+      </button>
+
+      <button onclick="switchScreen('telemetry')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-slate-300 hover:bg-command-800 hover:text-white transition-all group">
+        <i class="fa-solid fa-microchip text-slate-400 group-hover:text-hazard-500 transition-colors w-5 text-center"></i>
+        <span>Telemetry & Faults</span>
+        <span class="ml-auto px-1.5 py-0.2 rounded text-[10px] font-mono bg-status-warning/20 text-status-warning">3 DTC</span>
+      </button>
+
+      <button onclick="switchScreen('jobsites')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-slate-300 hover:bg-command-800 hover:text-white transition-all group">
+        <i class="fa-solid fa-mountain-city text-slate-400 group-hover:text-hazard-500 transition-colors w-5 text-center"></i>
+        <span>Projects & Jobsites</span>
+      </button>
+
+      <button onclick="switchScreen('dispatch')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-slate-300 hover:bg-command-800 hover:text-white transition-all group">
+        <i class="fa-solid fa-route text-slate-400 group-hover:text-hazard-500 transition-colors w-5 text-center"></i>
+        <span>Dispatch & Haulage</span>
+        <span class="ml-auto text-xs px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400">6 Active</span>
+      </button>
+
+      <p class="px-3 pt-4 pb-1 text-[10px] font-mono uppercase tracking-wider text-slate-500">Commercial & Maintenance</p>
+
+      <button onclick="switchScreen('rentals')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-slate-300 hover:bg-command-800 hover:text-white transition-all group">
+        <i class="fa-solid fa-file-invoice-dollar text-slate-400 group-hover:text-hazard-500 transition-colors w-5 text-center"></i>
+        <span>Rentals & Cost Ledger</span>
+      </button>
+
+      <button onclick="switchScreen('maintenance')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-slate-300 hover:bg-command-800 hover:text-white transition-all group">
+        <i class="fa-solid fa-wrench text-slate-400 group-hover:text-hazard-500 transition-colors w-5 text-center"></i>
+        <span>Service & Work Orders</span>
+        <span class="ml-auto text-xs text-status-critical font-bold">2 Due</span>
+      </button>
+
+      <button onclick="switchScreen('alerts')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-slate-300 hover:bg-command-800 hover:text-white transition-all group">
+        <i class="fa-solid fa-triangle-exclamation text-slate-400 group-hover:text-hazard-500 transition-colors w-5 text-center"></i>
+        <span>Alert Escalations</span>
+        <span id="alertCountBadge" class="ml-auto text-xs px-2 py-0.5 rounded-full bg-status-critical/20 text-status-critical font-bold">4</span>
+      </button>
+
+      <button onclick="switchScreen('reports')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-slate-300 hover:bg-command-800 hover:text-white transition-all group">
+        <i class="fa-solid fa-shield-halved text-slate-400 group-hover:text-hazard-500 transition-colors w-5 text-center"></i>
+        <span>Admin & Portal</span>
+      </button>
+    </nav>
+
+    <!-- Bottom Telemetry Node Status -->
+    <div class="p-3 border-t border-command-800 bg-command-950/80">
+      <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+        <span class="font-mono text-[10px] uppercase">CAN-BUS Link</span>
+        <span class="text-status-active font-mono flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-status-active"></span> 99.94% Uptime
+        </span>
+      </div>
+      <div class="w-full bg-command-800 h-1.5 rounded-full overflow-hidden">
+        <div class="bg-hazard-500 h-full w-[94%]"></div>
+      </div>
+      <div class="flex items-center justify-between text-[10px] text-slate-500 mt-2 font-mono">
+        <span>GATEWAY: #GW-TX90</span>
+        <span id="simulatedPing">PING: 24ms</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== MAIN CONTENT WRAPPER ==================== -->
+  <div class="flex-1 flex flex-col h-screen overflow-hidden">
+
+    <!-- Top Command Header -->
+    <header class="h-16 bg-command-900 border-b border-command-800 flex items-center justify-between px-6 z-20 shrink-0">
+      <!-- Left: Mobile Toggle & Page Title & Breadcrumb -->
+      <div class="flex items-center gap-4">
+        <button id="mobileMenuBtn" class="lg:hidden text-slate-300 hover:text-white text-lg">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+        <div>
+          <h1 id="pageTitle" class="text-lg font-bold text-white tracking-tight flex items-center gap-2">
+            Command Center
+            <span class="text-xs font-mono font-normal text-slate-400 px-2 py-0.5 rounded bg-command-800 border border-command-700">AUSTIN CENTRAL REGION</span>
+          </h1>
+          <p id="pageSub" class="text-xs text-slate-400">Enterprise Heavy Equipment Telematics & Asset Control</p>
+        </div>
+      </div>
+
+      <!-- Right: Role Switcher, Quick Actions, User Profile -->
+      <div class="flex items-center gap-3">
+        <!-- Role Selector Switcher -->
+        <div class="relative hidden sm:flex items-center bg-command-850 border border-command-700 rounded-lg p-1">
+          <i class="fa-solid fa-user-gear text-slate-400 text-xs pl-2 pr-1"></i>
+          <span class="text-[11px] font-mono text-slate-400 mr-2 uppercase">Role:</span>
+          <select id="roleSelector" onchange="switchRole(this.value)" class="bg-command-900 text-xs font-semibold text-hazard-400 border border-command-700 rounded px-2.5 py-1 focus:outline-none focus:border-hazard-500 cursor-pointer">
+            <option value="Super Admin">Super Admin</option>
+            <option value="Company Admin" selected>Company Admin</option>
+            <option value="Operations Manager">Operations Manager</option>
+            <option value="Fleet Dispatcher">Fleet Dispatcher</option>
+            <option value="Finance & Billing">Finance & Billing</option>
+            <option value="Operator">Heavy Operator</option>
+            <option value="Customer Portal">Customer Portal</option>
+          </select>
+        </div>
+
+        <!-- Telemetry Simulator Quick Toggle -->
+        <button onclick="triggerSimulatedPulse()" title="Simulate 5-second GPS & Telematics Ping" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-command-800 border border-command-700 hover:border-hazard-500 text-xs text-slate-200 transition-colors">
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+          </span>
+          <span class="font-mono text-[11px] hidden md:inline">SIMULATE PING</span>
+        </button>
+
+        <!-- Notification Bell with Dropdown -->
+        <div class="relative">
+          <button onclick="toggleAlertDrawer()" class="relative p-2 rounded-lg bg-command-800 border border-command-700 text-slate-300 hover:text-white hover:border-slate-500 transition-colors">
+            <i class="fa-solid fa-bell"></i>
+            <span class="absolute -top-1 -right-1 w-4 h-4 bg-hazard-500 text-black font-bold text-[10px] rounded-full flex items-center justify-center">3</span>
+          </button>
+        </div>
+
+        <!-- Quick Dispatch Modal Trigger -->
+        <button onclick="openModal('dispatchModal')" class="hidden md:flex items-center gap-2 bg-hazard-500 hover:bg-hazard-600 text-command-950 font-bold px-3.5 py-1.5 rounded-lg text-xs tracking-wide transition-all shadow-[0_0_15px_rgba(255,85,0,0.3)]">
+          <i class="fa-solid fa-plus font-black"></i>
+          <span>DISPATCH ASSET</span>
+        </button>
+
+        <!-- User Profile Avatar -->
+        <div class="flex items-center gap-2.5 pl-2 border-l border-command-800">
+          <img src="https://i.postimg.cc/ZqB8BvPq/smart2Zannatul-removebg-preview-1-removebg-preview.png?auto=format&fit=crop&w=120&q=80" alt="Zannatul" class="w-8 h-8 rounded-lg object-cover border border-hazard-500/50">
+          <div class="hidden xl:block text-left">
+            <p class="text-xs font-semibold text-white leading-tight">Zannatul Ferdousi</p>
+            <p id="roleBadgeDisplay" class="text-[10px] text-hazard-400 font-mono">Company Admin</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Role Context Banner -->
+    <div id="roleContextBanner" class="bg-gradient-to-r from-command-900 via-command-850 to-command-900 border-b border-command-800 px-6 py-1.5 flex items-center justify-between text-xs">
+      <div class="flex items-center gap-2 font-mono text-[11px] text-slate-300">
+        <span class="text-hazard-500 font-bold"><i class="fa-solid fa-shield-cat mr-1"></i> VIEWING CONTEXT:</span>
+        <span id="roleBannerText" class="text-white font-semibold">Enterprise Admin: Full Access to 142 Assets across 6 Job Sites</span>
+      </div>
+      <div class="flex items-center gap-4 text-[11px] font-mono text-slate-400">
+        <span><i class="fa-solid fa-tower-broadcast text-status-active mr-1"></i> SIMULATION: 5s POLLING</span>
+        <span><i class="fa-solid fa-clock text-slate-400 mr-1"></i> CST: <span id="clockDisplay">14:32:08</span></span>
+      </div>
+    </div>
+
+    <!-- MAIN SCROLLABLE VIEW CONTAINER -->
+    <main class="flex-1 overflow-y-auto bg-command-950 p-4 md:p-6" id="mainContainer">
+
+      <!-- ============================================================== -->
+      <!-- SCREEN 1: EXECUTIVE COMMAND DASHBOARD                         -->
+      <!-- ============================================================== -->
+      <section id="screen-dashboard" class="screen-view space-y-6">
+        
+        <!-- Live Ticker Bar -->
+        <div class="bg-command-900 hud-border rounded-xl p-3 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <span class="px-2.5 py-1 rounded bg-hazard-500/20 text-hazard-400 font-mono text-xs font-bold border border-hazard-500/30 flex items-center gap-1.5">
+              <i class="fa-solid fa-bolt animate-pulse"></i> CRITICAL ADVISORY
+            </span>
+            <p class="text-xs text-slate-300">
+              CAT 349 Excavator (#EX-349) at <strong class="text-white">Metro Rail 4B</strong> experiencing hydraulic over-temp (108°C). Throttled to 65%.
+            </p>
+          </div>
+          <div class="flex items-center gap-3 text-xs font-mono">
+            <span class="text-slate-400">Est. Idle Waste (Today): <strong class="text-status-warning">$1,840.00</strong></span>
+            <button onclick="switchScreen('alerts')" class="text-hazard-400 hover:text-hazard-300 underline font-semibold">Triage Alert →</button>
+          </div>
+        </div>
+
+        <!-- Primary KPI Metrics Grid -->
+        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
+          <!-- KPI 1 -->
+          <div class="bg-command-900 hud-border rounded-xl p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-slate-400 mb-2">
+              <span class="text-[11px] font-mono uppercase tracking-wider">Fleet Utilization</span>
+              <i class="fa-solid fa-chart-pie text-hazard-500"></i>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span class="text-2xl font-bold font-mono text-white">78.4%</span>
+              <span class="text-xs font-semibold text-status-active"><i class="fa-solid fa-arrow-up"></i> +4.2%</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">111 of 142 Assets Active</p>
+            <div class="w-full bg-command-800 h-1 rounded-full mt-3 overflow-hidden">
+              <div class="bg-hazard-500 h-full w-[78.4%]"></div>
+            </div>
+          </div>
+
+          <!-- KPI 2 -->
+          <div class="bg-command-900 hud-border rounded-xl p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-slate-400 mb-2">
+              <span class="text-[11px] font-mono uppercase tracking-wider">Engine Hours (24h)</span>
+              <i class="fa-solid fa-stopwatch text-blue-400"></i>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span class="text-2xl font-bold font-mono text-white">924.6</span>
+              <span class="text-xs font-semibold text-slate-400">hrs</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">Productive: 742h | Idle: 182h</p>
+            <div class="w-full bg-command-800 h-1 rounded-full mt-3 overflow-hidden flex">
+              <div class="bg-emerald-500 h-full w-[80%]"></div>
+              <div class="bg-status-warning h-full w-[20%]"></div>
+            </div>
+          </div>
+
+          <!-- KPI 3 -->
+          <div class="bg-command-900 hud-border rounded-xl p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-slate-400 mb-2">
+              <span class="text-[11px] font-mono uppercase tracking-wider">Fuel Burn & Idle</span>
+              <i class="fa-solid fa-gas-pump text-status-warning"></i>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span class="text-2xl font-bold font-mono text-white">$4,890</span>
+              <span class="text-xs font-semibold text-status-critical"><i class="fa-solid fa-arrow-up"></i> 14% idle</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">1,240 Gal Diesel @ $3.94/gal</p>
+            <div class="w-full bg-command-800 h-1 rounded-full mt-3 overflow-hidden">
+              <div class="bg-status-warning h-full w-[65%]"></div>
+            </div>
+          </div>
+
+          <!-- KPI 4 -->
+          <div class="bg-command-900 hud-border rounded-xl p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-slate-400 mb-2">
+              <span class="text-[11px] font-mono uppercase tracking-wider">Jobsite Budgets</span>
+              <i class="fa-solid fa-layer-group text-purple-400"></i>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span class="text-2xl font-bold font-mono text-white">91.8%</span>
+              <span class="text-xs font-semibold text-status-active">On Target</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">$4.2M Total Committed</p>
+            <div class="w-full bg-command-800 h-1 rounded-full mt-3 overflow-hidden">
+              <div class="bg-purple-500 h-full w-[91.8%]"></div>
+            </div>
+          </div>
+
+          <!-- KPI 5 -->
+          <div class="bg-command-900 hud-border rounded-xl p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-slate-400 mb-2">
+              <span class="text-[11px] font-mono uppercase tracking-wider">Rental Margin</span>
+              <i class="fa-solid fa-sack-dollar text-emerald-400"></i>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span class="text-2xl font-bold font-mono text-white">41.2%</span>
+              <span class="text-xs font-semibold text-status-active"><i class="fa-solid fa-arrow-up"></i> +2.8%</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">$148,200 Net MTD</p>
+            <div class="w-full bg-command-800 h-1 rounded-full mt-3 overflow-hidden">
+              <div class="bg-emerald-500 h-full w-[41.2%]"></div>
+            </div>
+          </div>
+
+          <!-- KPI 6 -->
+          <div class="bg-command-900 hud-border rounded-xl p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-slate-400 mb-2">
+              <span class="text-[11px] font-mono uppercase tracking-wider">Critical Faults</span>
+              <i class="fa-solid fa-triangle-exclamation text-status-critical"></i>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span class="text-2xl font-bold font-mono text-status-critical">3</span>
+              <span class="text-xs font-semibold text-slate-400">requires tech</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">2 Pending Work Orders</p>
+            <div class="w-full bg-command-800 h-1 rounded-full mt-3 overflow-hidden">
+              <div class="bg-status-critical h-full w-[30%]"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Main Chart & Live Mini-Map Preview Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          
+          <!-- Telematics Utilization Chart (2 cols) -->
+          <div class="lg:col-span-2 bg-command-900 hud-border rounded-xl p-5 flex flex-col justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                  <i class="fa-solid fa-chart-column text-hazard-500"></i>
+                  Weekly Fleet Utilization vs Idle Fuel Waste
+                </h3>
+                <p class="text-xs text-slate-400">7-Day comparative telematics analysis across all active jobsites</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-mono px-2 py-1 rounded bg-command-800 text-slate-300 border border-command-700">Past 7 Days</span>
+                <button onclick="downloadChartData()" class="text-xs px-2.5 py-1 rounded bg-command-800 hover:bg-command-700 text-slate-300 border border-command-700">
+                  <i class="fa-solid fa-download mr-1"></i> CSV
+                </button>
+              </div>
+            </div>
+            <div class="h-64 w-full">
+              <canvas id="dashboardUtilizationChart"></canvas>
+            </div>
+            <div class="grid grid-cols-3 gap-4 pt-4 border-t border-command-800 mt-3 text-center">
+              <div>
+                <p class="text-[10px] uppercase font-mono text-slate-400">Peak Productive Time</p>
+                <p class="text-sm font-bold font-mono text-emerald-400">Thursday 09:30 AM</p>
+              </div>
+              <div>
+                <p class="text-[10px] uppercase font-mono text-slate-400">Highest Idle Loss</p>
+                <p class="text-sm font-bold font-mono text-status-warning">Tuesday ($4,210)</p>
+              </div>
+              <div>
+                <p class="text-[10px] uppercase font-mono text-slate-400">CO2 Equivalent Saved</p>
+                <p class="text-sm font-bold font-mono text-blue-400">18.4 Metric Tons</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Live Map & Cluster Snapshot (1 col) -->
+          <div class="bg-command-900 hud-border rounded-xl p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                  <i class="fa-solid fa-satellite text-hazard-500"></i>
+                  Active Regional Hubs
+                </h3>
+                <p class="text-xs text-slate-400">Austin Metropolitan Geofences</p>
+              </div>
+              <button onclick="switchScreen('liveMap')" class="text-xs font-mono text-hazard-400 hover:underline">Full Map →</button>
+            </div>
+
+            <!-- Mini visual list of geofence zones -->
+            <div class="space-y-2.5 my-2 flex-1">
+              <div class="p-2.5 rounded-lg bg-command-850 border border-command-800 flex items-center justify-between hover:border-slate-600 transition-colors cursor-pointer" onclick="switchScreen('liveMap')">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400 font-bold text-xs">
+                    M4B
+                  </div>
+                  <div>
+                    <p class="text-xs font-semibold text-white">Metro Rail 4B Tunnel</p>
+                    <p class="text-[10px] font-mono text-slate-400">38 Machinery Units • 94% Capacity</p>
+                  </div>
+                </div>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Optimal</span>
+              </div>
+
+              <div class="p-2.5 rounded-lg bg-command-850 border border-command-800 flex items-center justify-between hover:border-slate-600 transition-colors cursor-pointer" onclick="switchScreen('liveMap')">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded bg-hazard-500/10 border border-hazard-500/30 flex items-center justify-center text-hazard-400 font-bold text-xs">
+                    DTT
+                  </div>
+                  <div>
+                    <p class="text-xs font-semibold text-white">Downtown Tower Site 12</p>
+                    <p class="text-[10px] font-mono text-slate-400">22 Machinery Units • 2 Cranes</p>
+                  </div>
+                </div>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-status-warning/10 text-status-warning border border-status-warning/20">Wind Delay</span>
+              </div>
+
+              <div class="p-2.5 rounded-lg bg-command-850 border border-command-800 flex items-center justify-between hover:border-slate-600 transition-colors cursor-pointer" onclick="switchScreen('liveMap')">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400 font-bold text-xs">
+                    HWY
+                  </div>
+                  <div>
+                    <p class="text-xs font-semibold text-white">Hwy 183 North Overpass</p>
+                    <p class="text-[10px] font-mono text-slate-400">14 Heavy Haulers In Transit</p>
+                  </div>
+                </div>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Active</span>
+              </div>
+
+              <div class="p-2.5 rounded-lg bg-command-850 border border-command-800 flex items-center justify-between hover:border-slate-600 transition-colors cursor-pointer" onclick="switchScreen('liveMap')">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded bg-slate-700/20 border border-slate-700/40 flex items-center justify-center text-slate-400 font-bold text-xs">
+                    YRD
+                  </div>
+                  <div>
+                    <p class="text-xs font-semibold text-white">Central Yard Depot & Shop</p>
+                    <p class="text-[10px] font-mono text-slate-400">28 Staged • 6 In Service Bay</p>
+                  </div>
+                </div>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-700 text-slate-300">Standby</span>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-command-800 flex items-center justify-between text-xs">
+              <span class="text-slate-400 font-mono text-[11px]">Geofence Breaches (Today)</span>
+              <span class="font-mono font-bold text-emerald-400">0 Reported</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- High Priority Equipment Telemetry Feed & Quick Work Orders -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          
+          <!-- Urgent Machinery Telemetry Table -->
+          <div class="bg-command-900 hud-border rounded-xl p-5">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                <i class="fa-solid fa-gauge-high text-hazard-500"></i>
+                Critical Heavy Machinery Status
+              </h3>
+              <button onclick="switchScreen('telemetry')" class="text-xs text-hazard-400 hover:underline">View All 142 Assets →</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs font-mono">
+                <thead>
+                  <tr class="text-slate-400 border-b border-command-800">
+                    <th class="pb-2">ASSET / TYPE</th>
+                    <th class="pb-2">JOB SITE</th>
+                    <th class="pb-2">ENG TEMP</th>
+                    <th class="pb-2">FUEL/DEF</th>
+                    <th class="pb-2">STATUS</th>
+                    <th class="pb-2 text-right">ACTION</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-command-800/60" id="dashEquipmentTableBody">
+                  <!-- Injected via JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Rental Profitability & Maintenance Burn -->
+          <div class="bg-command-900 hud-border rounded-xl p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                <i class="fa-solid fa-coins text-hazard-500"></i>
+                Rental Profitability & Rate Realization
+              </h3>
+              <span class="text-xs font-mono text-emerald-400 font-bold">+18.2% YoY</span>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-3 my-2">
+              <div class="p-3 rounded-lg bg-command-850 border border-command-800">
+                <span class="text-[10px] uppercase font-mono text-slate-400">Contracted Revenue</span>
+                <p class="text-xl font-bold font-mono text-white mt-1">$612,400</p>
+                <p class="text-[10px] text-emerald-400 mt-1"><i class="fa-solid fa-arrow-up"></i> 14 Active Leases</p>
+              </div>
+              <div class="p-3 rounded-lg bg-command-850 border border-command-800">
+                <span class="text-[10px] uppercase font-mono text-slate-400">Over-Hours Billing Billed</span>
+                <p class="text-xl font-bold font-mono text-hazard-400 mt-1">$41,890</p>
+                <p class="text-[10px] text-slate-400 mt-1">Tier-2 Telematics Audited</p>
+              </div>
+            </div>
+
+            <!-- Overbilling alert card -->
+            <div class="p-3 rounded-lg bg-hazard-500/10 border border-hazard-500/30 flex items-start gap-3 mt-2">
+              <i class="fa-solid fa-receipt text-hazard-500 mt-0.5"></i>
+              <div class="text-xs">
+                <p class="font-bold text-slate-200">Automated Supplier Reconciliation</p>
+                <p class="text-slate-400 text-[11px] mt-0.5">YARDLINE Telematics detected 38 billed idle hours from 3rd-party rental crawler crane that telematics proved was shut down. Saved <strong class="text-white">$7,220</strong>.</p>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-3 border-t border-command-800 mt-3 text-xs">
+              <button onclick="switchScreen('rentals')" class="text-slate-300 hover:text-white flex items-center gap-1.5 font-semibold">
+                <span>Open Financial Usage Ledger</span> <i class="fa-solid fa-arrow-right text-xs"></i>
+              </button>
+              <button onclick="exportAuditReport()" class="px-2.5 py-1 rounded bg-command-800 hover:bg-command-700 text-slate-200 text-xs border border-command-700">
+                Download Audit PDF
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- SCREEN 2: LIVE GPS MAP & GEOFENCE TELEMETRY                   -->
+      <!-- ============================================================== -->
+      <section id="screen-liveMap" class="screen-view hidden space-y-4">
+        
+        <!-- Map Controls Bar -->
+        <div class="bg-command-900 hud-border rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+              <input type="text" id="mapSearchInput" onkeyup="filterMapAssets(this.value)" placeholder="Search machine, VIN, driver..." class="bg-command-850 text-xs text-white pl-8 pr-3 py-1.5 rounded-lg border border-command-700 focus:outline-none focus:border-hazard-500 w-60">
+            </div>
+
+            <!-- Asset Type Filters -->
+            <div class="flex items-center gap-1 text-xs">
+              <button onclick="filterMapType('all')" class="map-filter-btn px-2.5 py-1 rounded bg-hazard-500 text-command-950 font-bold">All (142)</button>
+              <button onclick="filterMapType('excavator')" class="map-filter-btn px-2.5 py-1 rounded bg-command-850 hover:bg-command-800 text-slate-300 border border-command-700">Excavators</button>
+              <button onclick="filterMapType('crane')" class="map-filter-btn px-2.5 py-1 rounded bg-command-850 hover:bg-command-800 text-slate-300 border border-command-700">Cranes</button>
+              <button onclick="filterMapType('truck')" class="map-filter-btn px-2.5 py-1 rounded bg-command-850 hover:bg-command-800 text-slate-300 border border-command-700">Haulers</button>
+              <button onclick="filterMapType('generator')" class="map-filter-btn px-2.5 py-1 rounded bg-command-850 hover:bg-command-800 text-slate-300 border border-command-700">Power Gens</button>
+            </div>
+          </div>
+
+          <!-- Geofence & Cluster Toggles -->
+          <div class="flex items-center gap-3 text-xs font-mono">
+            <label class="flex items-center gap-1.5 cursor-pointer text-slate-300">
+              <input type="checkbox" id="geofenceToggle" checked onchange="toggleGeofencePolygons()" class="rounded bg-command-800 text-hazard-500 focus:ring-0">
+              <span>Geofence Polygons</span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer text-slate-300">
+              <input type="checkbox" id="trailToggle" checked onchange="toggleMapLayer('route')" class="rounded bg-command-800 text-hazard-500 focus:ring-0">
+              <span>Haul Routes</span>
+            </label>
+            <button onclick="recenterMap()" class="px-2.5 py-1 rounded bg-command-800 hover:bg-command-700 text-slate-200 border border-command-700">
+              <i class="fa-solid fa-location-crosshairs mr-1"></i> Recenter
+            </button>
+          </div>
+        </div>
+
+        <!-- Map Container & Floating Detail Overlay -->
+        <div class="relative w-full h-[640px] rounded-xl overflow-hidden hud-border border-command-700">
+          <!-- Leaflet Map Div -->
+          <div id="fleetMap" class="yardline-radar w-full h-full" aria-label="Simulated live fleet radar map">
+            <svg class="radar-base" viewBox="0 0 900 640" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Stylized construction fleet map of Austin">
+              <defs>
+                <pattern id="radarBlocks" width="112" height="88" patternTransform="rotate(-17)" patternUnits="userSpaceOnUse"><rect width="112" height="88" fill="#182226"/><rect x="5" y="5" width="48" height="36" rx="2" fill="#222e31"/><rect x="59" y="5" width="48" height="36" rx="2" fill="#202c2f"/><rect x="5" y="46" width="102" height="36" rx="2" fill="#202c2f"/><path d="M0 43h112M56 0v43M0 0v88" stroke="#354347" stroke-width="2"/></pattern>
+              </defs>
+              <g id="radarZoomLayer"><rect width="900" height="640" fill="url(#radarBlocks)"/>
+                <path d="M-30 485Q130 515 285 400T500 365T745 205T940 170" fill="none" stroke="#142b34" stroke-width="42"/><path d="M-30 485Q130 515 285 400T500 365T745 205T940 170" fill="none" stroke="#24434b" stroke-width="23"/>
+                <path d="M610 -30 475 680M-40 180 940 500" stroke="#46504f" stroke-width="17"/><path d="M610 -30 475 680M-40 180 940 500" stroke="#8b806b" stroke-width="2" opacity=".6"/>
+                <path d="M-20 65 930 345M120 -30 310 680M800 -20 660 680" stroke="#465154" fill="none" stroke-width="8"/><path d="M-20 65 930 345M120 -30 310 680M800 -20 660 680" stroke="#77817d" fill="none" stroke-width="1"/>
+                <g id="radarGeofences"><path d="m125 150 155-40 55 130-155 42z" fill="#78bd8f" fill-opacity=".08" stroke="#78bd8f" stroke-width="2" stroke-dasharray="8 6"/><path d="m610 350 150 40-32 125-150-42z" fill="#3b82f6" fill-opacity=".07" stroke="#3b82f6" stroke-width="2" stroke-dasharray="8 6"/><path d="m390 475 110-18 28 98-112 24z" fill="#ff924d" fill-opacity=".06" stroke="#c98c5e" stroke-width="2" stroke-dasharray="8 6"/></g>
+                <path id="radarRoute" d="m220 190 45 100 250 85 105 40" fill="none" stroke="#eeb26d" stroke-width="4" stroke-dasharray="10 8" opacity=".9"/>
+                <g fill="#9aadb2" font-size="13" font-family="Inter, sans-serif" letter-spacing="2"><text x="180" y="135">METRO RAIL PHASE 4B</text><text x="610" y="330">DOWNTOWN TOWER SITE 12</text><text x="55" y="560">NORTH AUSTIN</text><text x="700" y="105">ROUND ROCK</text><text x="350" y="610">WALNUT CREEK</text><text x="420" y="270" transform="rotate(16 420 270)">EAST PARMER LANE</text></g>
+                <rect x="548" y="230" width="30" height="22" rx="4" fill="#344b59" stroke="#748b94"/><text x="563" y="245" fill="#d3e0e4" text-anchor="middle" font-size="12">35</text>
+              </g>
+            </svg>
+            <div class="radar-sites"><span style="left:15%;top:18%">WESTFIELD BUSINESS PARK</span><span style="left:62%;top:73%">RIVERSIDE RESIDENCES</span></div>
+            <div id="radarMarkers" class="radar-markers"></div>
+            <div class="radar-toolbar"><button class="radar-chip active" onclick="toggleMapLayer('fence')"><i class="fa-solid fa-draw-polygon"></i> Geofences</button><button class="radar-chip active" onclick="toggleMapLayer('route')"><i class="fa-solid fa-route"></i> Routes &amp; ETA</button><span class="radar-live"><i class="fa-solid fa-circle"></i> SIMULATED LIVE</span></div>
+            <div class="radar-zoom"><button onclick="mapZoom(.15)" aria-label="Zoom in">+</button><button onclick="mapZoom(-.15)" aria-label="Zoom out">−</button></div>
+            <div id="radarDetail" class="radar-detail"><div class="flex items-center justify-between gap-2"><h3 id="radarAssetName">CAT 349 Excavator</h3><span id="radarAssetStatus" class="badge green">Operational</span></div><p id="radarAssetMeta">EX-349 · Dave Rodriguez</p><p id="radarAssetSite"><i class="fa-solid fa-location-dot"></i> Metro Rail Phase 4B</p><div class="radar-stats"><span>RPM <b id="radarRPM">1,820</b></span><span>Fuel <b id="radarFuel">68%</b></span><span>Temp <b id="radarTemp">91°C</b></span></div><button onclick="openEquipmentModal(window.selectedRadarAssetId || 'EX-349')">Equipment profile <i class="fa-solid fa-arrow-right"></i></button></div>
+            <div class="radar-legend"><span><i style="background:#10b981"></i> Active</span><span><i style="background:#f59e0b"></i> Idle</span><span><i style="background:#ef4444"></i> Alert</span><span>Illustrative map · Not for navigation · <b id="gps-time">Updated just now</b></span></div>
+          </div>
+
+          <!-- Floating HUD Overlay Top Left -->
+          <div class="absolute top-4 left-4 z-[1000] bg-command-900/90 backdrop-blur-md hud-border p-3.5 rounded-xl max-w-xs shadow-2xl">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-status-active animate-ping"></span>
+                Austin Metro Telemetry
+              </span>
+              <span class="text-[10px] font-mono text-hazard-400">AUTO-5S</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+              <div class="bg-command-850 p-2 rounded border border-command-800">
+                <p class="text-[9px] text-slate-400 uppercase">In Motion</p>
+                <p class="text-sm font-bold text-emerald-400" id="hudMovingCount">64 Units</p>
+              </div>
+              <div class="bg-command-850 p-2 rounded border border-command-800">
+                <p class="text-[9px] text-slate-400 uppercase">High Idle (>25m)</p>
+                <p class="text-sm font-bold text-status-warning" id="hudIdleCount">18 Units</p>
+              </div>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-2 font-mono">Click any machinery icon on map for real-time engine telemetry and driver dispatch options.</p>
+          </div>
+
+          <!-- Floating Selected Asset Drawer (Bottom Right) -->
+          <div id="mapSelectedAssetDrawer" class="hidden absolute bottom-4 right-4 z-[1000] bg-command-900/95 backdrop-blur-md hud-border p-4 rounded-xl w-80 shadow-2xl border-l-4 border-hazard-500">
+            <div class="flex items-center justify-between pb-2 border-b border-command-800">
+              <div class="flex items-center gap-2">
+                <i class="fa-solid fa-truck-pickup text-hazard-500"></i>
+                <h4 id="drawerAssetName" class="text-sm font-bold text-white">CAT 349 Excavator</h4>
+              </div>
+              <button onclick="closeMapDrawer()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="py-2.5 space-y-1.5 text-xs font-mono">
+              <div class="flex justify-between text-slate-400">
+                <span>Asset ID / VIN:</span>
+                <span id="drawerAssetVin" class="text-white">#EX-349-TX</span>
+              </div>
+              <div class="flex justify-between text-slate-400">
+                <span>Current Operator:</span>
+                <span id="drawerAssetOp" class="text-white">Dave Rodriguez</span>
+              </div>
+              <div class="flex justify-between text-slate-400">
+                <span>Jobsite / Geofence:</span>
+                <span id="drawerAssetSite" class="text-hazard-400">Metro Rail 4B</span>
+              </div>
+              <div class="flex justify-between text-slate-400">
+                <span>Engine Speed:</span>
+                <span id="drawerAssetRpm" class="text-emerald-400">1,820 RPM</span>
+              </div>
+              <div class="flex justify-between text-slate-400">
+                <span>Fuel Remaining:</span>
+                <span id="drawerAssetFuel" class="text-white">68% (104 Gal)</span>
+              </div>
+            </div>
+            <div class="pt-2 border-t border-command-800 flex gap-2">
+              <button onclick="openEquipmentModal('EX-349')" class="flex-1 py-1.5 bg-hazard-500 hover:bg-hazard-600 text-command-950 font-bold rounded text-xs text-center">
+                Full Profile
+              </button>
+              <button onclick="openModal('dispatchModal')" class="px-3 py-1.5 bg-command-800 hover:bg-command-700 text-white rounded text-xs">
+                Re-Route
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- SCREEN 3: ASSET INVENTORY & EQUIPMENT PROFILES                -->
+      <!-- ============================================================== -->
+      <section id="screen-assetInventory" class="screen-view hidden space-y-6">
+        
+        <!-- Header & Action Row -->
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-white">Master Equipment Registry</h2>
+            <p class="text-xs text-slate-400">Manage 142 owned, leased, and subcontracted heavy construction assets</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <button onclick="openAddAssetModal()" class="flex items-center gap-2 bg-hazard-500 hover:bg-hazard-600 text-command-950 font-bold px-3.5 py-1.5 rounded-lg text-xs">
+              <i class="fa-solid fa-plus font-black"></i> ADD NEW ASSET
+            </button>
+            <button onclick="exportAssetInventory()" class="px-3 py-1.5 rounded-lg bg-command-850 hover:bg-command-800 text-slate-200 border border-command-700 text-xs">
+              <i class="fa-solid fa-file-export mr-1"></i> Export Inventory
+            </button>
+          </div>
+        </div>
+
+        <!-- Filter & Search Toolbar -->
+        <div class="bg-command-900 hud-border rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3 flex-1">
+            <div class="relative w-72">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+              <input type="text" id="inventorySearch" onkeyup="searchAssetsTable(this.value)" placeholder="Search Asset, Model, Serial, Job..." class="w-full bg-command-850 text-xs text-white pl-8 pr-3 py-2 rounded-lg border border-command-700 focus:outline-none focus:border-hazard-500">
+            </div>
+            
+            <select id="assetCategoryFilter" onchange="filterAssetCategory(this.value)" class="bg-command-850 text-xs text-slate-200 border border-command-700 rounded-lg px-3 py-2 focus:outline-none focus:border-hazard-500">
+              <option value="ALL">All Categories (142)</option>
+              <option value="Excavators">Hydraulic Excavators (34)</option>
+              <option value="Bulldozers">Track Bulldozers (21)</option>
+              <option value="Cranes">Rough Terrain & Tower Cranes (12)</option>
+              <option value="Haulers">Articulated Dump Trucks (48)</option>
+              <option value="Generators">Mobile Power & Lighting (27)</option>
+            </select>
+
+            <select id="assetStatusFilter" onchange="filterAssetStatus(this.value)" class="bg-command-850 text-xs text-slate-200 border border-command-700 rounded-lg px-3 py-2 focus:outline-none focus:border-hazard-500">
+              <option value="ALL">All Operational Statuses</option>
+              <option value="Operational">Operational / Working</option>
+              <option value="Idle">Excess Idle (>30m)</option>
+              <option value="Maintenance">Maintenance In-Shop</option>
+              <option value="EnRoute">En-Route / Logistics</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-2 text-xs font-mono text-slate-400">
+            <span>Showing <span id="inventoryCountDisplay" class="text-white font-bold">142</span> Assets</span>
+          </div>
+        </div>
+
+        <!-- Asset Cards Grid (Card view + Table toggle) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5" id="assetGridContainer">
+          <!-- Injected via JavaScript from demoAssets dataset -->
+        </div>
+
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- SCREEN 4: TELEMETRY & ENGINE DIAGNOSTICS (CAN-BUS / DTC)       -->
+      <!-- ============================================================== -->
+      <section id="screen-telemetry" class="screen-view hidden space-y-6">
+        
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-microchip text-hazard-500"></i>
+              J1939 CAN-BUS Telematics & Diagnostic Trouble Codes (DTC)
+            </h2>
+            <p class="text-xs text-slate-400">Direct ECU broadcast stream: oil pressure, coolant temp, hydraulic PSI, DPF soot loads</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="px-3 py-1 rounded bg-command-850 border border-command-700 text-xs font-mono text-status-active flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-status-active animate-pulse"></span> CAN GATEWAYS: 100% ONLINE
+            </span>
+          </div>
+        </div>
+
+        <!-- Diagnostic Alert Banner -->
+        <div class="bg-red-950/40 border border-red-500/40 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-red-600/20 border border-red-500/40 flex items-center justify-center text-red-400 text-lg">
+              <i class="fa-solid fa-triangle-exclamation animate-bounce"></i>
+            </div>
+            <div>
+              <p class="text-sm font-bold text-red-200">Active SPN/FMI Diagnostic Fault Detected</p>
+              <p class="text-xs text-red-300 font-mono">SPN 3216 FMI 5: DEF Dosing Valve Circuit Current Below Normal on Komatsu D85 (#DZ-085)</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openCreateWorkOrder('DZ-085', 'DEF Circuit Fault SPN 3216')" class="bg-red-600 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded text-xs font-mono">
+              DISPATCH FIELD MECHANIC
+            </button>
+          </div>
+        </div>
+
+        <!-- Telemetry Live Gauges Strip -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="bg-command-900 hud-border rounded-xl p-4">
+            <p class="text-[11px] font-mono text-slate-400 uppercase">Average Fleet Engine Load</p>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span class="text-2xl font-bold font-mono text-white">67.8%</span>
+              <span class="text-xs text-emerald-400">Within Nominal Range</span>
+            </div>
+            <div class="w-full bg-command-800 h-2 rounded-full mt-3 overflow-hidden">
+              <div class="bg-emerald-500 h-full w-[67.8%]"></div>
+            </div>
+          </div>
+
+          <div class="bg-command-900 hud-border rounded-xl p-4">
+            <p class="text-[11px] font-mono text-slate-400 uppercase">Mean Hydraulic System Temp</p>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span class="text-2xl font-bold font-mono text-white">88.4°C</span>
+              <span class="text-xs text-status-warning">Threshold: 98°C</span>
+            </div>
+            <div class="w-full bg-command-800 h-2 rounded-full mt-3 overflow-hidden">
+              <div class="bg-status-warning h-full w-[78%]"></div>
+            </div>
+          </div>
+
+          <div class="bg-command-900 hud-border rounded-xl p-4">
+            <p class="text-[11px] font-mono text-slate-400 uppercase">Total Idle Burn Rate</p>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span class="text-2xl font-bold font-mono text-status-warning">38.2 Gal/hr</span>
+              <span class="text-xs text-slate-400">Across 18 units</span>
+            </div>
+            <div class="w-full bg-command-800 h-2 rounded-full mt-3 overflow-hidden">
+              <div class="bg-status-warning h-full w-[45%]"></div>
+            </div>
+          </div>
+
+          <div class="bg-command-900 hud-border rounded-xl p-4">
+            <p class="text-[11px] font-mono text-slate-400 uppercase">Battery / Alternator VDC</p>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span class="text-2xl font-bold font-mono text-white">27.6 V</span>
+              <span class="text-xs text-status-active">Normal (24V System)</span>
+            </div>
+            <div class="w-full bg-command-800 h-2 rounded-full mt-3 overflow-hidden">
+              <div class="bg-status-active h-full w-[92%]"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Telemetry Real-time Stream Table -->
+        <div class="bg-command-900 hud-border rounded-xl p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-white text-sm">Live CAN-BUS Parameters (Updated Every 5s)</h3>
+            <span class="text-xs font-mono text-slate-400">Total Monitored PIDs: 48</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs font-mono">
+              <thead>
+                <tr class="text-slate-400 border-b border-command-800">
+                  <th class="pb-2">ASSET NAME</th>
+                  <th class="pb-2">ENGINE HRS</th>
+                  <th class="pb-2">COOLANT TEMP</th>
+                  <th class="pb-2">OIL PRESS</th>
+                  <th class="pb-2">DPF SOOT LOAD</th>
+                  <th class="pb-2">DEF LEVEL</th>
+                  <th class="pb-2">ENG SPEED</th>
+                  <th class="pb-2 text-right">ACTIVE FAULTS</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-command-800/60" id="telemetryStreamTable">
+                <!-- Injected via JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- SCREEN 5: PROJECTS & JOBSITES                                 -->
+      <!-- ============================================================== -->
+      <section id="screen-jobsites" class="screen-view hidden space-y-6">
+        
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-white">Active Construction Jobsites & Cost Codes</h2>
+            <p class="text-xs text-slate-400">Track geofenced project boundaries, asset allocations, and budget burndowns</p>
+          </div>
+          <button onclick="alert('Creating new geofenced jobsite wizard...')" class="flex items-center gap-2 bg-hazard-500 hover:bg-hazard-600 text-command-950 font-bold px-3.5 py-1.5 rounded-lg text-xs">
+            <i class="fa-solid fa-draw-polygon"></i> DEFINE GEOFENCED SITE
+          </button>
+        </div>
+
+        <!-- Jobsite Cards -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6" id="jobsiteCardsContainer">
+          <!-- Injected via JS -->
+        </div>
+
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- SCREEN 6: DISPATCH & LOGISTICS                                -->
+      <!-- ============================================================== -->
+      <section id="screen-dispatch" class="screen-view hidden space-y-6">
+        
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-white">Heavy Haul Dispatch & Lowboy Transport</h2>
+            <p class="text-xs text-slate-400">Coordinate permits, escorts, route deviations, and electronic Proof of Delivery (ePoD)</p>
+          </div>
+          <button onclick="openModal('dispatchModal')" class="bg-hazard-500 hover:bg-hazard-600 text-command-950 font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center gap-2">
+            <i class="fa-solid fa-truck-moving"></i> SCHEDULE DISPATCH
+          </button>
+        </div>
+
+        <!-- Active Haul Runs -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6" id="dispatchOrdersContainer">
+          <!-- Injected via JS -->
+        </div>
+
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- SCREEN 7: RENTAL CONTRACTS & FINANCIAL COST LEDGER            -->
+      <!-- ============================================================== -->
+      <section id="screen-rentals" class="screen-view hidden space-y-6">
+        
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-white">Rental Contracts & Automated Financial Ledger</h2>
+            <p class="text-xs text-slate-400">Telematics-based overage calculation, 3rd-party supplier reconciliation, invoice audits</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="simulateOverbillingScan()" class="px-3 py-1.5 bg-hazard-500/20 text-hazard-400 border border-hazard-500/40 hover:bg-hazard-500 hover:text-black font-bold rounded-lg text-xs transition-colors">
+              <i class="fa-solid fa-robot mr-1"></i> Scan Overbilling Fraud
+            </button>
+            <button onclick="openNewRentalModal()" class="px-3.5 py-1.5 bg-hazard-500 hover:bg-hazard-600 text-command-950 font-bold rounded-lg text-xs">
+              + New Rental Agreement
+            </button>
+          </div>
+        </div>
+
+        <!-- Financial Summary Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="bg-command-900 hud-border rounded-xl p-4">
+            <span class="text-[10px] uppercase font-mono text-slate-400">Active Rental Assets</span>
+            <p class="text-2xl font-bold font-mono text-white mt-1">26 Units</p>
+            <p class="text-xs text-slate-400 mt-1">18 Internal Leases • 8 Sublet</p>
+          </div>
+          <div class="bg-command-900 hud-border rounded-xl p-4">
+            <span class="text-[10px] uppercase font-mono text-slate-400">Monthly Run Rate</span>
+            <p class="text-2xl font-bold font-mono text-emerald-400 mt-1">$184,500</p>
+            <p class="text-xs text-emerald-400 mt-1">+9.4% Gross Margin</p>
+          </div>
+          <div class="bg-command-900 hud-border rounded-xl p-4">
+            <span class="text-[10px] uppercase font-mono text-slate-400">Telematics Verified Overtime</span>
+            <p class="text-2xl font-bold font-mono text-hazard-400 mt-1">+$18,920</p>
+            <p class="text-xs text-slate-400 mt-1">Hours above contract 8h/day</p>
+          </div>
+          <div class="bg-command-900 hud-border rounded-xl p-4">
+            <span class="text-[10px] uppercase font-mono text-slate-400">Supplier Discrepancies</span>
+            <p class="text-2xl font-bold font-mono text-status-critical mt-1">2 Found</p>
+            <p class="text-xs text-status-critical mt-1">$7,220 Disputed (Standstill)</p>
+          </div>
+        </div>
+
+        <!-- Rental Contracts Table -->
+        <div class="bg-command-900 hud-border rounded-xl p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-white text-sm">Active Rental Master Agreements & Subscriptions</h3>
+            <span class="text-xs font-mono text-slate-400">Auto-calculated from GPS runtime</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs font-mono">
+              <thead>
+                <tr class="text-slate-400 border-b border-command-800">
+                  <th class="pb-2">CONTRACT #</th>
+                  <th class="pb-2">EQUIPMENT</th>
+                  <th class="pb-2">SUPPLIER / LESSEE</th>
+                  <th class="pb-2">DAILY RATE</th>
+                  <th class="pb-2">ALLOWED HRS</th>
+                  <th class="pb-2">ACTUAL CAN HRS</th>
+                  <th class="pb-2">OVERAGE BILL</th>
+                  <th class="pb-2 text-right">AUDIT STATUS</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-command-800/60" id="rentalLedgerTable">
+                <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- SCREEN 8: MAINTENANCE & WORK ORDERS                           -->
+      <!-- ============================================================== -->
+      <section id="screen-maintenance" class="screen-view hidden space-y-6">
+        
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-white">Preventative Maintenance & Service Hub</h2>
+            <p class="text-xs text-slate-400">Automate 250h / 500h / 1000h service intervals from true engine meter telemetry</p>
+          </div>
+          <button onclick="openModal('workOrderModal')" class="bg-hazard-500 hover:bg-hazard-600 text-command-950 font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center gap-2">
+            <i class="fa-solid fa-wrench"></i> CREATE WORK ORDER
+          </button>
+        </div>
+
+        <!-- Maintenance Status Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5" id="maintenanceCardsContainer">
+          <!-- Injected via JS -->
+        </div>
+
+        <!-- Active Work Orders Table -->
+        <div class="bg-command-900 hud-border rounded-xl p-5">
+          <h3 class="font-bold text-white text-sm mb-3">Service Bay & Field Technician Schedule</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs font-mono">
+              <thead>
+                <tr class="text-slate-400 border-b border-command-800">
+                  <th class="pb-2">WO #</th>
+                  <th class="pb-2">ASSET</th>
+                  <th class="pb-2">SERVICE TYPE</th>
+                  <th class="pb-2">INTERVAL</th>
+                  <th class="pb-2">ASSIGNED TECH</th>
+                  <th class="pb-2">PRIORITY</th>
+                  <th class="pb-2 text-right">ACTION</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-command-800/60" id="workOrdersTableBody">
+                <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- SCREEN 9: INTELLIGENT ALERTS ESCALATION                       -->
+      <!-- ============================================================== -->
+      <section id="screen-alerts" class="screen-view hidden space-y-6">
+        
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-shield-virus text-hazard-500"></i>
+              Intelligent Alerts & Financial Impact Escalations
+            </h2>
+            <p class="text-xs text-slate-400">AI-assisted anomaly detection with calculated cost waste and step-by-step remediation</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="acknowledgeAllAlerts()" class="px-3 py-1.5 rounded-lg bg-command-850 hover:bg-command-800 text-slate-200 border border-command-700 text-xs font-mono">
+              <i class="fa-solid fa-check-double mr-1"></i> Acknowledge All
+            </button>
+          </div>
+        </div>
+
+        <!-- Alert Feed Container -->
+        <div class="space-y-4" id="alertsListContainer">
+          <!-- Injected via JS -->
+        </div>
+
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- SCREEN 10: REPORTS, ADMIN & CUSTOMER PORTAL                   -->
+      <!-- ============================================================== -->
+      <section id="screen-reports" class="screen-view hidden space-y-6">
+        
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-white">Platform Administration & External Customer Portal</h2>
+            <p class="text-xs text-slate-400">Multi-tenant security, RBAC privileges, ESG compliance reporting, and client access</p>
+          </div>
+          <button onclick="generateAuditPDF()" class="bg-hazard-500 hover:bg-hazard-600 text-command-950 font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center gap-2">
+            <i class="fa-solid fa-file-pdf"></i> GENERATE ESG AUDIT REPORT
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          
+          <!-- Role Management / Multi-Tenant Settings -->
+          <div class="bg-command-900 hud-border rounded-xl p-5 lg:col-span-2">
+            <h3 class="font-bold text-white text-sm mb-2 flex items-center gap-2">
+              <i class="fa-solid fa-users-gear text-hazard-500"></i>
+              Enterprise Role-Based Access Control (RBAC)
+            </h3>
+            <p class="text-xs text-slate-400 mb-4">Assign permissions across Super Admin, Dispatchers, Operators, and General Contractor client logins</p>
+
+            <div class="space-y-3">
+              <div class="p-3 rounded-lg bg-command-850 border border-command-800 flex items-center justify-between">
+                <div>
+                  <p class="text-xs font-bold text-white">Super Admin (Tier 1)</p>
+                  <p class="text-[11px] text-slate-400">Full telemetry raw access, CAN bus firmware override, tenant billing, API keys</p>
+                </div>
+                <span class="text-xs font-mono px-2 py-0.5 rounded bg-purple-500/20 text-purple-400">3 Users</span>
+              </div>
+
+              <div class="p-3 rounded-lg bg-command-850 border border-command-800 flex items-center justify-between">
+                <div>
+                  <p class="text-xs font-bold text-white">Fleet Operations & Dispatch</p>
+                  <p class="text-[11px] text-slate-400">Route planning, geofence assignment, load manifests, maintenance approvals</p>
+                </div>
+                <span class="text-xs font-mono px-2 py-0.5 rounded bg-blue-500/20 text-blue-400">12 Users</span>
+              </div>
+
+              <div class="p-3 rounded-lg bg-command-850 border border-command-800 flex items-center justify-between">
+                <div>
+                  <p class="text-xs font-bold text-white">Client / Customer Portal View</p>
+                  <p class="text-[11px] text-slate-400">Restricted view: read-only GPS map of assets assigned strictly to their active contract</p>
+                </div>
+                <span class="text-xs font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400">28 External</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Customer Portal Live Preview Box -->
+          <div class="bg-command-900 hud-border rounded-xl p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-white text-sm">Customer View Preview</h3>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400">White-label</span>
+              </div>
+              <p class="text-xs text-slate-400 mb-4">General Contractors can view dedicated sub-fleets with live GPS check-ins without seeing internal operational costs.</p>
+              
+              <div class="p-3 rounded-lg bg-command-950 border border-command-800 space-y-2 text-xs font-mono">
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Client:</span>
+                  <span class="text-white font-bold">Vanguard Infrastructure</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Project:</span>
+                  <span class="text-hazard-400">Metro Rail Phase 4B</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Assigned Assets:</span>
+                  <span class="text-white">38 units active</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Today's Uptime:</span>
+                  <span class="text-emerald-400">99.1%</span>
+                </div>
+              </div>
+            </div>
+
+            <button onclick="previewCustomerPortal()" class="w-full mt-4 py-2 rounded-lg bg-command-800 hover:bg-command-700 text-xs font-bold text-hazard-400 border border-command-700">
+              <i class="fa-solid fa-arrow-up-right-from-square mr-1.5"></i> Launch Customer Portal Modal
+            </button>
+          </div>
+
+        </div>
+
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- MODAL: ASSET DETAIL & TELEMETRY PROFILE                        -->
+  <!-- ============================================================== -->
+  <div id="assetDetailModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-command-900 border border-command-700 rounded-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div class="p-5 border-b border-command-800 flex items-center justify-between bg-command-950/60 sticky top-0 z-10">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded bg-hazard-500/20 border border-hazard-500/40 flex items-center justify-center text-hazard-500 text-lg">
+            <i class="fa-solid fa-truck-monster"></i>
+          </div>
+          <div>
+            <h3 id="modalAssetTitle" class="text-base font-bold text-white">CAT 349 Large Hydraulic Excavator</h3>
+            <p id="modalAssetSub" class="text-xs text-slate-400 font-mono">VIN: #CAT-349-881920 • Tag: #EX-349</p>
+          </div>
+        </div>
+        <button onclick="closeModal('assetDetailModal')" class="text-slate-400 hover:text-white text-lg p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-6">
+        <!-- Asset High-res Image banner & Quick Badges -->
+        <div class="relative h-48 rounded-xl overflow-hidden border border-command-800">
+          <img id="modalAssetImg" src="https://images.unsplash.com/photo-1578328819058-b69f3a3b0f6b?auto=format&fit=crop&w=1000&q=80" class="w-full h-full object-cover">
+          <div class="absolute inset-0 bg-gradient-to-t from-command-950 via-command-950/40 to-transparent"></div>
+          <div class="absolute bottom-3 left-4 right-4 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span id="modalAssetStatusBadge" class="px-2.5 py-1 rounded bg-emerald-500 text-black text-xs font-bold font-mono">OPERATIONAL</span>
+              <span id="modalAssetSiteBadge" class="px-2.5 py-1 rounded bg-command-850/80 backdrop-blur-md text-slate-200 text-xs font-mono border border-command-700">Metro Rail 4B</span>
+            </div>
+            <div class="text-right font-mono text-xs text-slate-300">
+              <span>OWNERSHIP: <strong class="text-white">Company Owned (Tier 1)</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Telemetry Gauges Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-command-850 p-3 rounded-lg border border-command-800">
+            <span class="text-[10px] font-mono uppercase text-slate-400">Total Meter Hours</span>
+            <p id="modalHours" class="text-lg font-bold font-mono text-white mt-0.5">3,428.5 hrs</p>
+            <span class="text-[10px] text-emerald-400 font-mono">Next PM: in 71.5 hrs</span>
+          </div>
+
+          <div class="bg-command-850 p-3 rounded-lg border border-command-800">
+            <span class="text-[10px] font-mono uppercase text-slate-400">Fuel Level</span>
+            <p id="modalFuel" class="text-lg font-bold font-mono text-white mt-0.5">68% (104 Gal)</p>
+            <span class="text-[10px] text-slate-400 font-mono">Burn: 8.4 GPH</span>
+          </div>
+
+          <div class="bg-command-850 p-3 rounded-lg border border-command-800">
+            <span class="text-[10px] font-mono uppercase text-slate-400">Engine Oil Temp</span>
+            <p id="modalTemp" class="text-lg font-bold font-mono text-emerald-400 mt-0.5">91°C</p>
+            <span class="text-[10px] text-slate-400 font-mono">Nominal Range</span>
+          </div>
+
+          <div class="bg-command-850 p-3 rounded-lg border border-command-800">
+            <span class="text-[10px] font-mono uppercase text-slate-400">Productive Ratio</span>
+            <p id="modalProductiveRatio" class="text-lg font-bold font-mono text-hazard-400 mt-0.5">84.2%</p>
+            <span class="text-[10px] text-slate-400 font-mono">Idle: 15.8% (Acceptable)</span>
+          </div>
+        </div>
+
+        <!-- Specs & Current Operator Info -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
+          <div class="bg-command-850 p-4 rounded-lg border border-command-800 space-y-2">
+            <h4 class="font-bold text-white text-sm mb-2 font-sans flex items-center gap-2">
+              <i class="fa-solid fa-circle-info text-hazard-500"></i> Technical Specifications
+            </h4>
+            <div class="flex justify-between text-slate-400">
+              <span>Gross Power:</span>
+              <span class="text-white">424 HP (316 kW) @ 1,800 rpm</span>
+            </div>
+            <div class="flex justify-between text-slate-400">
+              <span>Operating Weight:</span>
+              <span class="text-white">109,800 lb (49,800 kg)</span>
+            </div>
+            <div class="flex justify-between text-slate-400">
+              <span>Bucket Capacity:</span>
+              <span class="text-white">3.8 cu yd Heavy Duty</span>
+            </div>
+            <div class="flex justify-between text-slate-400">
+              <span>Telematics Hardware:</span>
+              <span class="text-white">ProductLink PL641 Satellite/Cellular</span>
+            </div>
+          </div>
+
+          <div class="bg-command-850 p-4 rounded-lg border border-command-800 space-y-2">
+            <h4 class="font-bold text-white text-sm mb-2 font-sans flex items-center gap-2">
+              <i class="fa-solid fa-id-card text-hazard-500"></i> Active Operator & Assignment
+            </h4>
+            <div class="flex justify-between text-slate-400">
+              <span>Certified Operator:</span>
+              <span class="text-white font-bold">Dave Rodriguez (Badge #OP-882)</span>
+            </div>
+            <div class="flex justify-between text-slate-400">
+              <span>OSHA 30 Certification:</span>
+              <span class="text-emerald-400">Active (Exp: 2026-11)</span>
+            </div>
+            <div class="flex justify-between text-slate-400">
+              <span>Current Task:</span>
+              <span class="text-white">South Shaft Trench Excavation</span>
+            </div>
+            <div class="flex justify-between text-slate-400">
+              <span>Shift Runtime Today:</span>
+              <span class="text-white">5h 42m</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-command-800">
+          <button onclick="downloadMachineLog()" class="px-3 py-2 rounded bg-command-850 hover:bg-command-800 text-slate-300 text-xs font-mono border border-command-700">
+            <i class="fa-solid fa-file-arrow-down mr-1"></i> Full Telemetry CSV Log
+          </button>
+          <div class="flex items-center gap-2">
+            <button onclick="openModal('workOrderModal')" class="px-3 py-2 rounded bg-command-800 hover:bg-command-700 text-white text-xs font-bold">
+              Schedule Maintenance
+            </button>
+            <button onclick="openModal('dispatchModal')" class="px-4 py-2 rounded bg-hazard-500 hover:bg-hazard-600 text-command-950 font-bold text-xs">
+              Assign / Re-dispatch
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- MODAL: CREATE DISPATCH / HAUL SCHEDULE                        -->
+  <!-- ============================================================== -->
+  <div id="dispatchModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-command-900 border border-command-700 rounded-xl max-w-xl w-full shadow-2xl">
+      <div class="p-5 border-b border-command-800 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-route text-hazard-500"></i> Create Logistics & Lowboy Dispatch Run
+        </h3>
+        <button onclick="closeModal('dispatchModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="handleDispatchSubmit(event)" class="p-5 space-y-4 text-xs font-mono">
+        <div>
+          <label class="block text-slate-400 mb-1">EQUIPMENT ASSET TO HAUL</label>
+          <select class="w-full bg-command-850 border border-command-700 rounded p-2 text-white focus:outline-none focus:border-hazard-500">
+            <option>CAT 349 Excavator (#EX-349) - 109,000 lbs</option>
+            <option>Komatsu D85 Bulldozer (#DZ-085) - 62,000 lbs</option>
+            <option>Liebherr LTM 1250 Mobile Crane (#CR-250) - 132,000 lbs</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">ORIGIN JOBSITE / YARD</label>
+            <select class="w-full bg-command-850 border border-command-700 rounded p-2 text-white">
+              <option>Central Yard Equipment Depot</option>
+              <option>Metro Rail Phase 4B</option>
+              <option>Downtown Tower Site 12</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">DESTINATION JOBSITE</label>
+            <select class="w-full bg-command-850 border border-command-700 rounded p-2 text-white">
+              <option>Hwy 183 North Overpass</option>
+              <option>Metro Rail Phase 4B</option>
+              <option>Central Maintenance Shop</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">ASSIGNED TRANSPORT HAULER</label>
+            <input type="text" value="Peterbilt 389 Heavy Lowboy (#TRK-09)" class="w-full bg-command-850 border border-command-700 rounded p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">OVERSIZE PERMIT ID</label>
+            <input type="text" value="TX-DOT-OS-994102-B" class="w-full bg-command-850 border border-command-700 rounded p-2 text-white">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">ESTIMATED DEPARTURE & TIME</label>
+          <input type="datetime-local" value="2025-05-15T06:00" class="w-full bg-command-850 border border-command-700 rounded p-2 text-white">
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('dispatchModal')" class="px-4 py-2 rounded bg-command-800 text-slate-300">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded bg-hazard-500 hover:bg-hazard-600 text-command-950 font-bold">Transmit Dispatch to Driver</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- MODAL: PROOF OF DELIVERY (ePoD) & SIGNATURE PREVIEW            -->
+  <!-- ============================================================== -->
+  <div id="epodModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-command-900 border border-command-700 rounded-xl max-w-lg w-full shadow-2xl">
+      <div class="p-5 border-b border-command-800 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-signature text-emerald-400"></i> Electronic Proof of Delivery (ePoD)
+        </h3>
+        <button onclick="closeModal('epodModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-5 space-y-4 text-xs font-mono">
+        <div class="p-3 bg-command-850 rounded border border-command-800 space-y-1">
+          <p class="text-slate-400">WAYBILL: <strong class="text-white">#POD-8841-TX</strong></p>
+          <p class="text-slate-400">Delivered Item: <strong class="text-white">Liebherr Counterweight Pack (40T)</strong></p>
+          <p class="text-slate-400">Drop-off Site: <strong class="text-white">Downtown Tower Site 12</strong></p>
+          <p class="text-slate-400">Driver: <strong class="text-white">Jake Vance (Truck #TRK-14)</strong></p>
+        </div>
+
+        <!-- Simulated Photo Proof of Delivery -->
+        <div>
+          <label class="block text-slate-400 mb-1">DELIVERY SITE PHOTO STAMP</label>
+          <div class="relative h-32 rounded bg-command-950 border border-command-800 overflow-hidden">
+            <img src="https://images.unsplash.com/photo-1541888946425-d0fbb18615f3?auto=format&fit=crop&w=600&q=80" class="w-full h-full object-cover">
+            <div class="absolute bottom-1 right-2 bg-black/80 px-2 py-0.5 rounded text-[10px] text-emerald-400">
+              GPS: 30.2672° N, 97.7431° W • 11:42 AM
+            </div>
+          </div>
+        </div>
+
+        <!-- Simulated Signature Canvas Pad -->
+        <div>
+          <label class="block text-slate-400 mb-1">RECEIVING SITE SUPERINTENDENT SIGNATURE</label>
+          <div class="h-20 bg-command-950 border border-command-700 rounded flex items-center justify-center relative cursor-crosshair">
+            <svg class="w-48 h-12 stroke-hazard-500 fill-none stroke-2" viewBox="0 0 200 60">
+              <path d="M10,40 Q50,5 90,30 T160,20 Q180,35 190,25" />
+            </svg>
+            <span class="absolute bottom-1 right-2 text-[9px] text-slate-500">Superintendent: Zannatul Ferdousi</span>
+          </div>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button onclick="closeModal('epodModal')" class="px-4 py-2 rounded bg-command-800 text-slate-300">Close</button>
+          <button onclick="alert('ePoD certificate PDF generated and emailed to project superintendent.'); closeModal('epodModal');" class="px-4 py-2 rounded bg-hazard-500 hover:bg-hazard-600 text-command-950 font-bold">Download Verified Certificate</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- MODAL: CREATE WORK ORDER                                      -->
+  <!-- ============================================================== -->
+  <div id="workOrderModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-command-900 border border-command-700 rounded-xl max-w-lg w-full shadow-2xl">
+      <div class="p-5 border-b border-command-800 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-wrench text-hazard-500"></i> Create Telematics Maintenance Work Order
+        </h3>
+        <button onclick="closeModal('workOrderModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="handleWorkOrderSubmit(event)" class="p-5 space-y-4 text-xs font-mono">
+        <div>
+          <label class="block text-slate-400 mb-1">EQUIPMENT TARGET</label>
+          <input type="text" id="woAssetInput" value="CAT 349 Excavator (#EX-349)" class="w-full bg-command-850 border border-command-700 rounded p-2 text-white">
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">SERVICE TYPE / SYMPTOM</label>
+          <input type="text" id="woTypeInput" value="500-Hour Hydraulic Fluid & Filter Change" class="w-full bg-command-850 border border-command-700 rounded p-2 text-white">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">PRIORITY</label>
+            <select class="w-full bg-command-850 border border-command-700 rounded p-2 text-white">
+              <option>Critical (Job Stoppage Risk)</option>
+              <option selected>High (Due in <15 Engine Hrs)</option>
+              <option>Routine PM</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">ASSIGNED FIELD TECHNICIAN</label>
+            <select class="w-full bg-command-850 border border-command-700 rounded p-2 text-white">
+              <option>Travis Cole (Mobile Bay 4)</option>
+              <option>Hank Lawson (Master Tech)</option>
+              <option>CAT Certified Dealer Support</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">REQUIRED OEM PARTS KITS</label>
+          <input type="text" value="1x CAT 1R-0716 Oil Filter, 2x Hydro Spin-on 324-2598" class="w-full bg-command-850 border border-command-700 rounded p-2 text-white">
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('workOrderModal')" class="px-4 py-2 rounded bg-command-800 text-slate-300">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded bg-hazard-500 hover:bg-hazard-600 text-command-950 font-bold">Dispatch Technician</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 space-y-2 pointer-events-none"></div>
+
+  <!-- ============================================================== -->
+  <!-- JAVASCRIPT APPLICATION LOGIC & DATASET                         -->
+  <!-- ============================================================== -->
+  <script>
+    /* ================= DEMO DATASET ================= */
+    const demoAssets = [
+      {
+        id: 'EX-349',
+        name: 'CAT 349 Excavator',
+        category: 'Excavators',
+        type: 'excavator',
+        status: 'Operational',
+        vin: 'CAT0349VXP882109',
+        site: 'Metro Rail Phase 4B',
+        hours: 3428.5,
+        productiveRatio: 84.2,
+        fuel: 68,
+        temp: 91,
+        lat: 30.2740,
+        lng: -97.7405,
+        operator: 'Dave Rodriguez',
+        rpm: 1820,
+        oilPressure: '48 PSI',
+        faults: 0,
+        image: 'https://images.unsplash.com/photo-1578328819058-b69f3a3b0f6b?auto=format&fit=crop&w=700&q=80'
+      },
+      {
+        id: 'DZ-085',
+        name: 'Komatsu D85EX Dozer',
+        category: 'Bulldozers',
+        type: 'excavator',
+        status: 'Idle',
+        vin: 'KM85EX-992144',
+        site: 'Metro Rail Phase 4B',
+        hours: 4120.1,
+        productiveRatio: 41.5,
+        fuel: 42,
+        temp: 96,
+        lat: 30.2770,
+        lng: -97.7445,
+        operator: 'Alonso Garza',
+        rpm: 850,
+        oilPressure: '34 PSI',
+        faults: 1,
+        image: 'https://images.unsplash.com/photo-1581094288338-2314dddb7ece?auto=format&fit=crop&w=700&q=80'
+      },
+      {
+        id: 'CR-250',
+        name: 'Liebherr LTM 1250-5.1',
+        category: 'Cranes',
+        type: 'crane',
+        status: 'Operational',
+        vin: 'LB1250-008129',
+        site: 'Downtown Tower Site 12',
+        hours: 1890.3,
+        productiveRatio: 91.0,
+        fuel: 85,
+        temp: 84,
+        lat: 30.2672,
+        lng: -97.7431,
+        operator: 'Rick Hansen',
+        rpm: 1400,
+        oilPressure: '52 PSI',
+        faults: 0,
+        image: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=700&q=80'
+      },
+      {
+        id: 'TRK-09',
+        name: 'Peterbilt 389 Dump/Hauler',
+        category: 'Haulers',
+        type: 'truck',
+        status: 'EnRoute',
+        vin: '1XP9D49X5KD19284',
+        site: 'Hwy 183 North Overpass',
+        hours: 6420.0,
+        productiveRatio: 78.0,
+        fuel: 55,
+        temp: 88,
+        lat: 30.3400,
+        lng: -97.7200,
+        operator: 'Jake Vance',
+        rpm: 1650,
+        oilPressure: '44 PSI',
+        faults: 0,
+        image: 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=700&q=80'
+      },
+      {
+        id: 'GEN-150',
+        name: 'Multiquip WhisperWatt 150kVA',
+        category: 'Generators',
+        type: 'generator',
+        status: 'Operational',
+        vin: 'MQ150W-449102',
+        site: 'Downtown Tower Site 12',
+        hours: 7210.4,
+        productiveRatio: 98.4,
+        fuel: 79,
+        temp: 82,
+        lat: 30.2660,
+        lng: -97.7420,
+        operator: 'Unattended (Autonomous)',
+        rpm: 1800,
+        oilPressure: '50 PSI',
+        faults: 0,
+        image: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=700&q=80'
+      },
+      {
+        id: 'EX-210',
+        name: 'Deere 210G LC Excavator',
+        category: 'Excavators',
+        type: 'excavator',
+        status: 'Maintenance',
+        vin: '1FF210GX-004419',
+        site: 'Central Yard Depot',
+        hours: 2910.8,
+        productiveRatio: 0,
+        fuel: 22,
+        temp: 24,
+        lat: 30.2310,
+        lng: -97.7600,
+        operator: 'In Service Bay (Shop)',
+        rpm: 0,
+        oilPressure: '0 PSI',
+        faults: 2,
+        image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ5Z40WKrfs6RcCyG02dyChKR4zFCWaN7F9jGfra3jHSCJCGvqwLYFCWn7c&s=10?auto=format&fit=crop&w=700&q=80'
+      }
+    ];
+
+    const demoJobsites = [
+      {
+        id: 'SITE-M4B',
+        name: 'Metro Rail Phase 4B Subsurface',
+        location: 'Austin Downtown Corridor',
+        lead: 'Sarah Jenkins, PE',
+        budget: '$8,450,000',
+        spent: '$6,120,000',
+        assetsCount: 38,
+        utilization: 89,
+        status: 'Active',
+        statusClass: 'text-emerald-400 bg-emerald-500/10'
+      },
+      {
+        id: 'SITE-DTT',
+        name: 'Downtown Tower Site 12',
+        location: '4th & Colorado St',
+        lead: 'Hector Molina',
+        budget: '$14,200,000',
+        spent: '$11,800,000',
+        assetsCount: 22,
+        utilization: 76,
+        status: 'Wind Delay (Crane Standby)',
+        statusClass: 'text-status-warning bg-status-warning/10'
+      },
+      {
+        id: 'SITE-HWY',
+        name: 'Hwy 183 North Bypass Expansion',
+        location: 'Mile Marker 14 to 22',
+        lead: 'Carl Westergren',
+        budget: '$22,500,000',
+        spent: '$14,100,000',
+        assetsCount: 44,
+        utilization: 94,
+        status: 'Paving Night Shift',
+        statusClass: 'text-blue-400 bg-blue-500/10'
+      }
+    ];
+
+    const demoAlerts = [
+      {
+        id: 'ALT-1092',
+        severity: 'Critical',
+        badgeClass: 'bg-red-500/20 text-red-400 border-red-500/40',
+        title: 'Severe Hydraulic Temperature Overheat (108°C)',
+        asset: 'CAT 349 Excavator (#EX-349)',
+        site: 'Metro Rail Phase 4B',
+        impact: '$1,200/hr in potential pump cavitation failure',
+        recommendation: 'Remote engine throttling automatically initiated. Request field mechanic fluid check.',
+        time: '3 min ago',
+        acknowledged: false
+      },
+      {
+        id: 'ALT-1091',
+        severity: 'High',
+        badgeClass: 'bg-amber-500/20 text-amber-400 border-amber-500/40',
+        title: 'Excessive Continuous Idle Waste (>42 minutes)',
+        asset: 'Komatsu D85EX Dozer (#DZ-085)',
+        site: 'Metro Rail Phase 4B',
+        impact: '$142.50 fuel burn without bucket cycle telematics',
+        recommendation: 'Ping operator cab tablet to auto-shutdown or initiate push-block sequence.',
+        time: '18 min ago',
+        acknowledged: false
+      },
+      {
+        id: 'ALT-1090',
+        severity: 'Info',
+        badgeClass: 'bg-blue-500/20 text-blue-400 border-blue-500/40',
+        title: 'Geofence Inbound Notification: Lowboy Heavy Haul',
+        asset: 'Peterbilt 389 (#TRK-09)',
+        site: 'Hwy 183 North Overpass',
+        impact: 'On Schedule: ETA 12 mins',
+        recommendation: 'Clear staging bay crane hook for quick offload.',
+        time: '24 min ago',
+        acknowledged: true
+      }
+    ];
+
+    /* ================= STATE & VARIABLES ================= */
+    let currentRole = 'Company Admin';
+    let leafletMap = null;
+    let mapMarkers = [];
+    let geofenceLayers = [];
+    let utilizationChartInstance = null;
+    let simInterval = null;
+
+    /* ================= INITIALIZATION ================= */
+    window.addEventListener('DOMContentLoaded', () => {
+      initClock();
+      initChart();
+      renderDashboardTable();
+      renderAssetInventory();
+      renderTelemetryTable();
+      renderJobsites();
+      renderDispatch();
+      renderRentals();
+      renderMaintenance();
+      renderAlerts();
+      initLeafletMap();
+
+      // Start simulated GPS ping loop
+      simInterval = setInterval(simulateLiveTelemetryTick, 5000);
+    });
+
+    /* Live Clock in Top Banner */
+    function initClock() {
+      const el = document.getElementById('clockDisplay');
+      setInterval(() => {
+        const d = new Date();
+        el.innerText = d.toTimeString().split(' ')[0];
+      }, 1000);
+    }
+
+    /* Screen Navigation Logic */
+    function switchScreen(screenKey) {
+      document.querySelectorAll('.screen-view').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById(`screen-${screenKey}`);
+      if (target) {
+        target.classList.remove('hidden');
+      }
+
+      // Update sidebar nav active styling
+      document.querySelectorAll('.nav-item').forEach(item => {
+        item.classList.remove('bg-command-800', 'text-white', 'border-l-4', 'border-hazard-500');
+        item.classList.add('text-slate-300');
+      });
+      const activeBtn = event ? event.currentTarget : null;
+      if (activeBtn && activeBtn.classList) {
+        activeBtn.classList.add('bg-command-800', 'text-white', 'border-l-4', 'border-hazard-500');
+        activeBtn.classList.remove('text-slate-300');
+      }
+
+      // Update Titles
+      const titles = {
+        dashboard: { title: 'Command Center', sub: 'Enterprise Heavy Equipment Telematics & Asset Control' },
+        liveMap: { title: 'Live GPS Fleet Radar', sub: 'Real-Time Precision Geofencing, Clusters & Haul Routes' },
+        assetInventory: { title: 'Asset Fleet Inventory', sub: 'Master Registry of Excavators, Cranes, Dozers & Haulers' },
+        telemetry: { title: 'CAN-BUS Telemetry Engine', sub: 'J1939 Diagnostics, Thermal Transducers & SPN/FMI Faults' },
+        jobsites: { title: 'Projects & Geofences', sub: 'Jobsite Boundary Compliance, Asset Density & Budgets' },
+        dispatch: { title: 'Dispatch & Haul Logistics', sub: 'Lowboy Route Optimization, Oversize Permits & ePoD' },
+        rentals: { title: 'Rentals & Cost Ledger', sub: 'Telematics Usage Audit, Overbilling Dispute & Profitability' },
+        maintenance: { title: 'Maintenance & Work Orders', sub: 'Telemetry-Triggered 250h/500h Engine Service Workflows' },
+        alerts: { title: 'Intelligent Alert Escalations', sub: 'Financial Waste Detection, Risk Triage & Cab Messaging' },
+        reports: { title: 'Admin & Customer Portal', sub: 'RBAC Security, ESG Emissions Audit & External Views' }
+      };
+      if (titles[screenKey]) {
+        document.getElementById('pageTitle').childNodes[0].nodeValue = titles[screenKey].title + ' ';
+        document.getElementById('pageSub').innerText = titles[screenKey].sub;
+      }
+
+      // Invalidate map size if opening map
+      if (screenKey === 'liveMap') { plotAssetsOnMap(radarVisibleAssets.length ? radarVisibleAssets : demoAssets); }
+    }
+
+    /* Role Switching Logic */
+    function switchRole(roleName) {
+      currentRole = roleName;
+      document.getElementById('roleBadgeDisplay').innerText = roleName;
+      
+      const bannerDesc = {
+        'Super Admin': 'Platform Level Access: Full Multi-Tenant Fleet Telemetry, Hardware Configuration & Billing Control',
+        'Company Admin': 'Enterprise Admin: Full Access to 142 Assets across 6 Job Sites in Central Region',
+        'Operations Manager': 'Ops Lead: Focus on Asset Allocation, Project Deadlines & Jobsite Geofences',
+        'Fleet Dispatcher': 'Dispatcher: Heavy Haul Routing, Permit Clearance & ePoD Signature Verifications',
+        'Finance & Billing': 'Financial Controller: Rental Agreements, Telematics Overtime Billing & Supplier Audits',
+        'Operator': 'Heavy Equipment Cab Mode: Machine Safety Health, Daily Pre-Trip Inspections & Engine Hours',
+        'Customer Portal': 'Client Portal: Vanguard Infrastructure - Geofenced View of Active Contracted Machines'
+      };
+
+      document.getElementById('roleBannerText').innerText = bannerDesc[roleName] || roleName;
+      showToast(`Switched context to ${roleName}`, 'info');
+    }
+
+    /* ================= CHART.JS INITIALIZATION ================= */
+    function initChart() {
+      const ctx = document.getElementById('dashboardUtilizationChart');
+      if (!ctx) return;
+
+      const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      utilizationChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Productive Engine Hours',
+              data: [680, 710, 695, 742, 705, 340, 190],
+              backgroundColor: '#10B981',
+              borderRadius: 4
+            },
+            {
+              label: 'Idle Fuel Waste Hours',
+              data: [195, 230, 210, 182, 175, 80, 45],
+              backgroundColor: '#F59E0B',
+              borderRadius: 4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: {
+                color: '#94A3B8',
+                font: { family: 'JetBrains Mono', size: 11 }
+              }
+            },
+            tooltip: {
+              backgroundColor: '#0D131F',
+              titleColor: '#FF5500',
+              bodyColor: '#F3F4F6',
+              borderColor: '#22304D',
+              borderWidth: 1
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(34, 48, 77, 0.4)' },
+              ticks: { color: '#94A3B8', font: { family: 'JetBrains Mono' } }
+            },
+            y: {
+              grid: { color: 'rgba(34, 48, 77, 0.4)' },
+              ticks: { color: '#94A3B8', font: { family: 'JetBrains Mono' } }
+            }
+          }
+        }
+      });
+    }
+
+    /* ================= API-KEY-FREE SVG FLEET RADAR ================= */
+    let radarZoom = 1;
+    let radarVisibleAssets = [];
+    window.selectedRadarAssetId = 'EX-349';
+    function initLeafletMap() {
+      const mapEl = document.getElementById('fleetMap');
+      if (!mapEl) return;
+      plotAssetsOnMap(demoAssets);
+      const first = demoAssets[0];
+      if (first) showRadarAsset(first);
+    }
+    function drawGeofences() {
+      const layer = document.getElementById('radarGeofences');
+      if (layer) layer.style.display = document.getElementById('geofenceToggle')?.checked === false ? 'none' : 'block';
+    }
+    function plotAssetsOnMap(assets) {
+      const host = document.getElementById('radarMarkers');
+      if (!host) return;
+      radarVisibleAssets = assets;
+      host.innerHTML = '';
+      assets.forEach((asset) => {
+        const originalIndex = demoAssets.findIndex(a => a.id === asset.id);
+        const x = asset.mapX ?? (18 + ((originalIndex * 17 + 9) % 68));
+        const y = asset.mapY ?? (22 + ((originalIndex * 23 + 13) % 58));
+        const color = asset.status === 'Operational' || asset.status === 'EnRoute' ? '#10B981' : (asset.status === 'Idle' ? '#F59E0B' : '#EF4444');
+        const pin = document.createElement('button');
+        pin.type = 'button'; pin.className = 'radar-pin'; pin.style.left = x + '%'; pin.style.top = y + '%'; pin.style.setProperty('--pin-color', color);
+        pin.setAttribute('aria-label', 'Track ' + asset.name);
+        const icon = getIconForType(asset.category).replace('fa-solid ', '').replace('fa-solid','');
+        pin.innerHTML = '<i class="fa-solid ' + icon + '"></i><span class="radar-pin-label">' + asset.id + '</span>';
+        pin.addEventListener('click', () => { window.selectedRadarAssetId = asset.id; showRadarAsset(asset, pin); });
+        if (asset.id === window.selectedRadarAssetId) pin.classList.add('selected');
+        host.appendChild(pin);
+      });
+      drawGeofences();
+    }
+    function showRadarAsset(asset, pin) {
+      window.selectedRadarAssetId = asset.id;
+      document.querySelectorAll('.radar-pin').forEach(el => el.classList.remove('selected'));
+      if (pin) pin.classList.add('selected');
+      const put = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+      put('radarAssetName', asset.name); put('radarAssetStatus', asset.status); put('radarAssetMeta', asset.id + ' · ' + asset.operator);
+      put('radarAssetSite', '⌖ ' + asset.site); put('radarRPM', Number(asset.rpm || 0).toLocaleString()); put('radarFuel', asset.fuel + '%'); put('radarTemp', asset.temp + '°C');
+    }
+    function getIconForType(cat) {
+      if (cat.includes('Excavator')) return 'fa-truck-monster';
+      if (cat.includes('Bulldozer')) return 'fa-tractor';
+      if (cat.includes('Crane')) return 'fa-anchor';
+      if (cat.includes('Hauler') || cat.includes('Truck')) return 'fa-truck';
+      return 'fa-bolt';
+    }
+    function toggleMapLayer(layerName) {
+      const target = layerName === 'fence' ? document.getElementById('radarGeofences') : document.getElementById('radarRoute');
+      if (target) target.style.display = target.style.display === 'none' ? '' : 'none';
+      const btn = event?.currentTarget; if (btn) btn.classList.toggle('active');
+      if (layerName === 'fence') { const cb = document.getElementById('geofenceToggle'); if (cb) cb.checked = target.style.display !== 'none'; }
+      if (layerName === 'route') { const cb = document.getElementById('trailToggle'); if (cb) cb.checked = target.style.display !== 'none'; }
+    }
+    function mapZoom(delta) {
+      radarZoom = Math.max(.75, Math.min(1.8, radarZoom + delta));
+      const layer = document.getElementById('radarZoomLayer'); if (layer) layer.style.transform = 'scale(' + radarZoom + ')';
+      const markers = document.getElementById('radarMarkers'); if (markers) markers.style.transform = 'scale(' + radarZoom + ')';
+    }
+    function showMapAssetDrawer(asset) {
+      const drawer = document.getElementById('mapSelectedAssetDrawer');
+      drawer.classList.remove('hidden');
+      document.getElementById('drawerAssetName').innerText = asset.name;
+      document.getElementById('drawerAssetVin').innerText = asset.id + ' • ' + asset.vin;
+      document.getElementById('drawerAssetOp').innerText = asset.operator;
+      document.getElementById('drawerAssetSite').innerText = asset.site;
+      document.getElementById('drawerAssetRpm').innerText = asset.rpm + ' RPM (' + asset.oilPressure + ')';
+      document.getElementById('drawerAssetFuel').innerText = asset.fuel + '% Remaining';
+    }
+
+    function closeMapDrawer() {
+      document.getElementById('mapSelectedAssetDrawer').classList.add('hidden');
+    }
+
+    function toggleGeofencePolygons() {
+      const layer = document.getElementById('radarGeofences');
+      if (layer) layer.style.display = document.getElementById('geofenceToggle').checked ? 'block' : 'none';
+    }
+
+    function recenterMap() {
+      radarZoom = 1; const layer = document.getElementById('radarZoomLayer'); if (layer) layer.style.transform = 'scale(1)'; const markers = document.getElementById('radarMarkers'); if (markers) markers.style.transform = 'scale(1)'; plotAssetsOnMap(radarVisibleAssets.length ? radarVisibleAssets : demoAssets);
+    }
+
+    function filterMapType(type) {
+      if (type === 'all') {
+        plotAssetsOnMap(demoAssets);
+      } else {
+        const filtered = demoAssets.filter(a => a.type === type);
+        plotAssetsOnMap(filtered);
+      }
+    }
+
+    function filterMapAssets(query) {
+      const q = query.toLowerCase();
+      const filtered = demoAssets.filter(a => 
+        a.name.toLowerCase().includes(q) || 
+        a.id.toLowerCase().includes(q) ||
+        a.operator.toLowerCase().includes(q)
+      );
+      plotAssetsOnMap(filtered);
+    }
+
+    /* ================= 5-SECOND SIMULATION HEARTBEAT ================= */
+    function triggerSimulatedPulse() {
+      simulateLiveTelemetryTick();
+      showToast('Telemetry Poll Synced: CAN-BUS J1939 Packets Streamed', 'success');
+    }
+
+    function simulateLiveTelemetryTick() {
+      // Simulate minor GPS micro-drift on moving assets
+      demoAssets.forEach(asset => {
+        if (asset.status === 'Operational' || asset.status === 'EnRoute') {
+          asset.lat += (Math.random() - 0.5) * 0.0006;
+          asset.lng += (Math.random() - 0.5) * 0.0006;
+          asset.rpm = Math.floor(1600 + Math.random() * 300);
+          if (asset.mapX === undefined) { const idx = demoAssets.indexOf(asset); asset.mapX = 18 + ((idx * 17 + 9) % 68); asset.mapY = 22 + ((idx * 23 + 13) % 58); }
+          asset.mapX = Math.max(8, Math.min(91, asset.mapX + (Math.random() - 0.5) * 1.2));
+          asset.mapY = Math.max(12, Math.min(86, asset.mapY + (Math.random() - 0.5) * 1.2));
+        }
+      });
+
+      // Update ping display
+      const pingEl = document.getElementById('simulatedPing');
+      if (pingEl) pingEl.innerText = `PING: ${Math.floor(18 + Math.random() * 15)}ms`;
+
+      // Refresh dynamic table elements if visible
+      renderTelemetryTable();
+      renderDashboardTable();
+
+      // If map is current screen, smooth update markers
+      if (!document.getElementById('screen-liveMap').classList.contains('hidden')) {
+        plotAssetsOnMap(demoAssets);
+        const selected = demoAssets.find(a => a.id === window.selectedRadarAssetId); if (selected) showRadarAsset(selected);
+        const stamp = document.getElementById('gps-time'); if (stamp) stamp.textContent = 'Updated ' + new Date().toLocaleTimeString();
+      }
+    }
+
+    /* ================= RENDER FUNCTIONS ================= */
+
+    function renderDashboardTable() {
+      const tbody = document.getElementById('dashEquipmentTableBody');
+      if (!tbody) return;
+
+      tbody.innerHTML = demoAssets.slice(0, 5).map(item => `
+        <tr class="hover:bg-command-850/50 transition-colors">
+          <td class="py-2.5">
+            <span class="font-bold text-white block">${item.name}</span>
+            <span class="text-[10px] text-slate-400 font-mono">${item.id}</span>
+          </td>
+          <td class="py-2.5 text-slate-300">${item.site}</td>
+          <td class="py-2.5">
+            <span class="${item.temp > 95 ? 'text-status-critical font-bold' : 'text-slate-200'}">${item.temp}°C</span>
+          </td>
+          <td class="py-2.5">
+            <div class="flex items-center gap-1.5">
+              <span>${item.fuel}%</span>
+              <div class="w-12 bg-command-800 h-1 rounded-full overflow-hidden">
+                <div class="${item.fuel < 30 ? 'bg-status-critical' : 'bg-hazard-500'} h-full" style="width: ${item.fuel}%"></div>
+              </div>
+            </div>
+          </td>
+          <td class="py-2.5">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${
+              item.status === 'Operational' ? 'bg-status-active/20 text-status-active' :
+              item.status === 'Idle' ? 'bg-status-idle/20 text-status-idle' :
+              item.status === 'Maintenance' ? 'bg-status-critical/20 text-status-critical' : 'bg-blue-500/20 text-blue-400'
+            }">${item.status}</span>
+          </td>
+          <td class="py-2.5 text-right">
+            <button onclick="openEquipmentModal('${item.id}')" class="text-hazard-400 hover:text-white px-2 py-1 rounded bg-command-800 hover:bg-command-700">
+              HUD <i class="fa-solid fa-chevron-right text-[9px] ml-1"></i>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderAssetInventory() {
+      const container = document.getElementById('assetGridContainer');
+      if (!container) return;
+
+      container.innerHTML = demoAssets.map(asset => `
+        <div class="bg-command-900 hud-border rounded-xl overflow-hidden hover:border-slate-600 transition-all flex flex-col justify-between">
+          <div class="relative h-44 overflow-hidden">
+            <img src="${asset.image}" alt="${asset.name}" class="w-full h-full object-cover">
+            <div class="absolute inset-0 bg-gradient-to-t from-command-900 via-transparent to-transparent"></div>
+            <div class="absolute top-3 left-3 flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                asset.status === 'Operational' ? 'bg-emerald-500 text-black' :
+                asset.status === 'Idle' ? 'bg-amber-500 text-black' :
+                asset.status === 'Maintenance' ? 'bg-red-500 text-white' : 'bg-blue-500 text-white'
+              }">${asset.status}</span>
+              <span class="px-2 py-0.5 rounded bg-command-950/80 backdrop-blur text-[10px] font-mono text-slate-300 border border-command-700">${asset.category}</span>
+            </div>
+            <div class="absolute bottom-2 left-3 right-3 flex items-center justify-between text-xs font-mono">
+              <span class="text-white font-bold text-sm">${asset.name}</span>
+              <span class="text-hazard-400 font-bold">${asset.id}</span>
+            </div>
+          </div>
+
+          <div class="p-4 space-y-3 font-mono text-xs">
+            <div class="flex justify-between text-slate-400">
+              <span>Location Site:</span>
+              <span class="text-white font-semibold truncate max-w-[160px]">${asset.site}</span>
+            </div>
+            <div class="flex justify-between text-slate-400">
+              <span>Operator:</span>
+              <span class="text-slate-200">${asset.operator}</span>
+            </div>
+            <div class="flex justify-between text-slate-400">
+              <span>Engine Meter:</span>
+              <span class="text-white font-bold">${asset.hours} hrs</span>
+            </div>
+
+            <!-- Mini Telemetry Gauges -->
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-command-800 text-center">
+              <div class="bg-command-850 p-1.5 rounded">
+                <span class="text-[9px] text-slate-400 block">FUEL</span>
+                <span class="text-xs font-bold text-white">${asset.fuel}%</span>
+              </div>
+              <div class="bg-command-850 p-1.5 rounded">
+                <span class="text-[9px] text-slate-400 block">COOLANT</span>
+                <span class="text-xs font-bold ${asset.temp > 95 ? 'text-status-critical' : 'text-emerald-400'}">${asset.temp}°C</span>
+              </div>
+              <div class="bg-command-850 p-1.5 rounded">
+                <span class="text-[9px] text-slate-400 block">PROD. RATIO</span>
+                <span class="text-xs font-bold text-hazard-400">${asset.productiveRatio}%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3 bg-command-950/60 border-t border-command-800 flex items-center justify-between gap-2">
+            <button onclick="openEquipmentModal('${asset.id}')" class="flex-1 py-1.5 rounded bg-command-800 hover:bg-command-700 text-white text-xs font-mono text-center">
+              View Profile & Telematics
+            </button>
+            <button onclick="openModal('dispatchModal')" title="Dispatch Asset" class="px-3 py-1.5 rounded bg-hazard-500/20 hover:bg-hazard-500 text-hazard-400 hover:text-black font-bold text-xs transition-colors">
+              <i class="fa-solid fa-truck-ramp-box"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderTelemetryTable() {
+      const tbody = document.getElementById('telemetryStreamTable');
+      if (!tbody) return;
+
+      tbody.innerHTML = demoAssets.map(asset => `
+        <tr class="hover:bg-command-850/50">
+          <td class="py-2.5 font-bold text-white">
+            ${asset.name} <span class="text-slate-400 text-[10px] block font-normal">VIN: ${asset.vin}</span>
+          </td>
+          <td class="py-2.5 text-slate-300">${asset.hours}h</td>
+          <td class="py-2.5 ${asset.temp > 95 ? 'text-status-critical font-bold' : 'text-emerald-400'}">${asset.temp}°C</td>
+          <td class="py-2.5 text-slate-200">${asset.oilPressure}</td>
+          <td class="py-2.5">
+            <span class="px-2 py-0.5 rounded bg-command-850 text-slate-300">22% (OK)</span>
+          </td>
+          <td class="py-2.5">${asset.fuel}% DEF: 88%</td>
+          <td class="py-2.5 text-hazard-400">${asset.rpm} RPM</td>
+          <td class="py-2.5 text-right">
+            ${asset.faults > 0 ? 
+              `<span class="px-2 py-0.5 rounded bg-red-500/20 text-red-400 font-bold border border-red-500/40">${asset.faults} CODE (SPN 3216)</span>` : 
+              `<span class="text-slate-500">None</span>`
+            }
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderJobsites() {
+      const container = document.getElementById('jobsiteCardsContainer');
+      if (!container) return;
+
+      container.innerHTML = demoJobsites.map(site => `
+        <div class="bg-command-900 hud-border rounded-xl p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold ${site.statusClass}">${site.status}</span>
+              <span class="text-xs font-mono text-slate-400"><i class="fa-solid fa-truck-monster mr-1"></i> ${site.assetsCount} Units</span>
+            </div>
+            <h3 class="text-base font-bold text-white">${site.name}</h3>
+            <p class="text-xs text-slate-400 font-mono mt-0.5"><i class="fa-solid fa-location-dot text-hazard-500 mr-1"></i> ${site.location}</p>
+            
+            <div class="my-4 space-y-2 font-mono text-xs">
+              <div class="flex justify-between text-slate-400">
+                <span>Site Superintendent:</span>
+                <span class="text-white">${site.lead}</span>
+              </div>
+              <div class="flex justify-between text-slate-400">
+                <span>Committed Budget:</span>
+                <span class="text-white">${site.spent} / ${site.budget}</span>
+              </div>
+              <div class="w-full bg-command-800 h-1.5 rounded-full overflow-hidden">
+                <div class="bg-hazard-500 h-full" style="width: ${site.utilization}%"></div>
+              </div>
+              <div class="flex justify-between text-[10px] text-slate-400">
+                <span>Equipment Utilization:</span>
+                <span class="text-hazard-400 font-bold">${site.utilization}% Active Time</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-command-800 flex items-center justify-between text-xs">
+            <button onclick="switchScreen('liveMap')" class="text-hazard-400 hover:underline font-mono">
+              Inspect Geofence Bounds →
+            </button>
+            <button onclick="openModal('dispatchModal')" class="px-2.5 py-1 rounded bg-command-800 hover:bg-command-700 text-slate-200">
+              Transfer Asset
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderDispatch() {
+      const container = document.getElementById('dispatchOrdersContainer');
+      if (!container) return;
+
+      const runs = [
+        {
+          id: 'DSP-2025-091',
+          cargo: 'CAT 349 Excavator (Overweight Load)',
+          truck: 'Peterbilt 389 Lowboy (#TRK-09)',
+          driver: 'Jake Vance',
+          from: 'Central Depot',
+          to: 'Metro Rail Phase 4B',
+          status: 'In Transit (On Route)',
+          statusClass: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
+          eta: '18 mins (11.4 miles)',
+          permit: 'TX-DOT-OS-994102-B'
+        },
+        {
+          id: 'DSP-2025-089',
+          cargo: 'Liebherr Counterweight Pack (40 Tons)',
+          truck: 'Kenworth W900 Lowboy (#TRK-14)',
+          driver: 'Hank Lawson',
+          from: 'Downtown Tower Site 12',
+          to: 'Hwy 183 North Overpass',
+          status: 'Delivered (Awaiting Signature)',
+          statusClass: 'text-status-warning bg-status-warning/10 border-status-warning/30',
+          eta: 'Arrived at Gate 3',
+          permit: 'TX-DOT-OS-884210-C'
+        }
+      ];
+
+      container.innerHTML = runs.map(run => `
+        <div class="bg-command-900 hud-border rounded-xl p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-mono font-bold text-white">${run.id}</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold border ${run.statusClass}">${run.status}</span>
+          </div>
+
+          <div class="space-y-3 font-mono text-xs">
+            <div>
+              <p class="text-[10px] uppercase text-slate-400">Cargo Manifest</p>
+              <p class="font-bold text-white text-sm mt-0.5">${run.cargo}</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 bg-command-850 p-3 rounded-lg border border-command-800">
+              <div>
+                <span class="text-[9px] text-slate-400 block">ORIGIN</span>
+                <span class="text-slate-200">${run.from}</span>
+              </div>
+              <div>
+                <span class="text-[9px] text-slate-400 block">DESTINATION</span>
+                <span class="text-hazard-400 font-bold">${run.to}</span>
+              </div>
+            </div>
+
+            <div class="flex justify-between text-slate-400">
+              <span>Hauler / Driver:</span>
+              <span class="text-white">${run.truck} • ${run.driver}</span>
+            </div>
+            <div class="flex justify-between text-slate-400">
+              <span>DOT Oversize Permit:</span>
+              <span class="text-emerald-400">${run.permit}</span>
+            </div>
+            <div class="flex justify-between text-slate-400">
+              <span>GPS Telematics ETA:</span>
+              <span class="text-white font-bold">${run.eta}</span>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-command-800 mt-4 flex items-center justify-between">
+            <button onclick="switchScreen('liveMap')" class="text-xs text-slate-300 hover:text-white font-mono">
+              <i class="fa-solid fa-satellite-dish mr-1 text-hazard-500"></i> Track Live Route
+            </button>
+            <button onclick="openModal('epodModal')" class="px-3 py-1.5 rounded bg-emerald-500/20 hover:bg-emerald-500 text-emerald-400 hover:text-black font-bold text-xs font-mono transition-colors border border-emerald-500/40">
+              <i class="fa-solid fa-signature mr-1"></i> Verify ePoD Signature
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderRentals() {
+      const tbody = document.getElementById('rentalLedgerTable');
+      if (!tbody) return;
+
+      const contracts = [
+        {
+          num: 'RNT-2025-014',
+          equip: 'CAT 349 Excavator',
+          party: 'United Rentals (Sub-contract)',
+          rate: '$1,850/day',
+          allowed: '8.0 hrs/day',
+          actual: '11.4 hrs/day',
+          overage: '+$1,120.00',
+          audit: 'Overbilling Disputed',
+          auditClass: 'text-status-critical font-bold'
+        },
+        {
+          num: 'RNT-2025-018',
+          equip: 'Liebherr LTM 1250 Crane',
+          party: 'Sunbelt Industrial',
+          rate: '$4,200/day',
+          allowed: '8.0 hrs/day',
+          actual: '7.8 hrs/day',
+          overage: '$0.00',
+          audit: 'Reconciled & Cleared',
+          auditClass: 'text-emerald-400'
+        },
+        {
+          num: 'RNT-2025-022',
+          equip: 'Komatsu D85 Bulldozer',
+          party: 'Vanguard Internal Lease',
+          rate: '$1,400/day',
+          allowed: '8.0 hrs/day',
+          actual: '9.5 hrs/day',
+          overage: '+$525.00',
+          audit: 'Billed to Cost Code 02-300',
+          auditClass: 'text-blue-400'
+        }
+      ];
+
+      tbody.innerHTML = contracts.map(c => `
+        <tr class="hover:bg-command-850/50">
+          <td class="py-2.5 font-bold text-white">${c.num}</td>
+          <td class="py-2.5 text-slate-200">${c.equip}</td>
+          <td class="py-2.5 text-slate-400">${c.party}</td>
+          <td class="py-2.5 text-white">${c.rate}</td>
+          <td class="py-2.5 text-slate-400">${c.allowed}</td>
+          <td class="py-2.5 text-hazard-400 font-bold">${c.actual}</td>
+          <td class="py-2.5 font-mono text-emerald-400">${c.overage}</td>
+          <td class="py-2.5 text-right ${c.auditClass}">${c.audit}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderMaintenance() {
+      const container = document.getElementById('maintenanceCardsContainer');
+      const table = document.getElementById('workOrdersTableBody');
+      if (!container || !table) return;
+
+      container.innerHTML = `
+        <div class="bg-command-900 hud-border rounded-xl p-4">
+          <span class="text-[10px] uppercase font-mono text-slate-400">Scheduled 250h/500h PMs</span>
+          <p class="text-2xl font-bold font-mono text-white mt-1">4 Machinery Units</p>
+          <p class="text-xs text-status-warning mt-1">CAT 349 Excavator due in 18 hrs</p>
+        </div>
+        <div class="bg-command-900 hud-border rounded-xl p-4">
+          <span class="text-[10px] uppercase font-mono text-slate-400">Mean Time To Repair (MTTR)</span>
+          <p class="text-2xl font-bold font-mono text-emerald-400 mt-1">3.4 Hours</p>
+          <p class="text-xs text-emerald-400 mt-1">-28% vs industry average</p>
+        </div>
+        <div class="bg-command-900 hud-border rounded-xl p-4">
+          <span class="text-[10px] uppercase font-mono text-slate-400">Field Service Technicians</span>
+          <p class="text-2xl font-bold font-mono text-white mt-1">6 Active Mobile Bays</p>
+          <p class="text-xs text-slate-400 mt-1">Fully stocked with Tier-4 OEM filters</p>
+        </div>
+      `;
+
+      const wos = [
+        {
+          id: 'WO-8821',
+          asset: 'CAT 349 Excavator (#EX-349)',
+          type: '500h Hydraulic Fluid + Filter Replacements',
+          interval: 'Meter: 3,428h (Due: 3,450h)',
+          tech: 'Travis Cole (Bay 4)',
+          priority: 'High',
+          priorityClass: 'text-status-warning'
+        },
+        {
+          id: 'WO-8819',
+          asset: 'Komatsu D85 Dozer (#DZ-085)',
+          type: 'SPN 3216 DEF Dosing Valve Inspection',
+          interval: 'Immediate DTC Escalation',
+          tech: 'Hank Lawson',
+          priority: 'Critical',
+          priorityClass: 'text-status-critical font-bold'
+        }
+      ];
+
+      table.innerHTML = wos.map(w => `
+        <tr class="hover:bg-command-850/50">
+          <td class="py-2.5 font-bold text-white">${w.id}</td>
+          <td class="py-2.5 text-slate-200">${w.asset}</td>
+          <td class="py-2.5 text-slate-300">${w.type}</td>
+          <td class="py-2.5 text-slate-400">${w.interval}</td>
+          <td class="py-2.5 text-white">${w.tech}</td>
+          <td class="py-2.5 ${w.priorityClass}">${w.priority}</td>
+          <td class="py-2.5 text-right">
+            <button onclick="alert('Work Order PDF exported.');" class="px-2.5 py-1 rounded bg-command-800 hover:bg-command-700 text-slate-300">
+              Print Checklist
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderAlerts() {
+      const container = document.getElementById('alertsListContainer');
+      if (!container) return;
+
+      container.innerHTML = demoAlerts.map(alert => `
+        <div class="bg-command-900 hud-border rounded-xl p-5 border-l-4 ${alert.severity === 'Critical' ? 'border-red-500' : (alert.severity === 'High' ? 'border-amber-500' : 'border-blue-500')}">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
+            <div class="flex items-center gap-2.5">
+              <span class="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold border ${alert.badgeClass}">${alert.severity.toUpperCase()}</span>
+              <h3 class="font-bold text-white text-sm">${alert.title}</h3>
+            </div>
+            <span class="text-xs font-mono text-slate-400">${alert.time}</span>
+          </div>
+
+          <div class="my-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono bg-command-850 p-3 rounded-lg border border-command-800">
+            <div>
+              <span class="text-[10px] text-slate-400 block">ASSET & JOBSITE</span>
+              <span class="text-white font-bold">${alert.asset}</span>
+              <span class="text-slate-400 block">${alert.site}</span>
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-400 block">ESTIMATED FINANCIAL IMPACT</span>
+              <span class="text-status-warning font-bold">${alert.impact}</span>
+            </div>
+          </div>
+
+          <div class="text-xs text-slate-300 mb-4">
+            <strong class="text-hazard-400 font-mono">RECOMMENDED ACTION:</strong> ${alert.recommendation}
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-command-800">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono text-slate-400">Escalation Status:</span>
+              <span class="text-xs font-mono ${alert.acknowledged ? 'text-emerald-400' : 'text-status-warning'}">${alert.acknowledged ? 'Acknowledged by Dispatch' : 'Unacknowledged'}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="acknowledgeSingleAlert('${alert.id}')" class="px-3 py-1.5 rounded bg-command-800 hover:bg-command-700 text-slate-200 text-xs font-mono">
+                Acknowledge
+              </button>
+              <button onclick="openCreateWorkOrder('EX-349', 'Urgent Telemetry Alert')" class="px-3 py-1.5 rounded bg-hazard-500 hover:bg-hazard-600 text-command-950 font-bold text-xs font-mono">
+                Dispatch Mechanic
+              </button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    /* ================= MODAL CONTROLLERS ================= */
+    function openModal(modalId) {
+      const el = document.getElementById(modalId);
+      if (el) el.classList.remove('hidden');
+    }
+
+    function closeModal(modalId) {
+      const el = document.getElementById(modalId);
+      if (el) el.classList.add('hidden');
+    }
+
+    function openEquipmentModal(assetId) {
+      const asset = demoAssets.find(a => a.id === assetId) || demoAssets[0];
+      document.getElementById('modalAssetTitle').innerText = asset.name;
+      document.getElementById('modalAssetSub').innerText = `VIN: ${asset.vin} • Tag: #${asset.id}`;
+      document.getElementById('modalAssetImg').src = asset.image;
+      document.getElementById('modalHours').innerText = `${asset.hours} hrs`;
+      document.getElementById('modalFuel').innerText = `${asset.fuel}% Remaining`;
+      document.getElementById('modalTemp').innerText = `${asset.temp}°C`;
+      document.getElementById('modalProductiveRatio').innerText = `${asset.productiveRatio}%`;
+      openModal('assetDetailModal');
+    }
+
+    function openCreateWorkOrder(assetId, reason) {
+      document.getElementById('woAssetInput').value = assetId;
+      document.getElementById('woTypeInput').value = reason;
+      openModal('workOrderModal');
+    }
+
+    function handleDispatchSubmit(e) {
+      e.preventDefault();
+      closeModal('dispatchModal');
+      showToast('Dispatch Order Transmitted to Driver Tablet & DOT Permitted', 'success');
+    }
+
+    function handleWorkOrderSubmit(e) {
+      e.preventDefault();
+      closeModal('workOrderModal');
+      showToast('Service Work Order Logged & Field Technician Dispatched', 'success');
+    }
+
+    function acknowledgeAllAlerts() {
+      demoAlerts.forEach(a => a.acknowledged = true);
+      renderAlerts();
+      document.getElementById('alertCountBadge').innerText = '0';
+      showToast('All 3 Active Alerts Acknowledged', 'info');
+    }
+
+    function acknowledgeSingleAlert(alertId) {
+      const target = demoAlerts.find(a => a.id === alertId);
+      if (target) {
+        target.acknowledged = true;
+        renderAlerts();
+        showToast(`Alert ${alertId} acknowledged`, 'info');
+      }
+    }
+
+    function simulateOverbillingScan() {
+      showToast('AI Audit Running: 142 Telematics logs cross-referenced against 3rd-party rental supplier invoices...', 'info');
+      setTimeout(() => {
+        showToast('Audit Complete: 2 Overbilling errors caught. Saved $7,220.00 this cycle!', 'success');
+      }, 1200);
+    }
+
+    function exportAuditReport() {
+      showToast('Compiling Heavy Fleet Fuel & Telematics Ledger to PDF...', 'info');
+      setTimeout(() => {
+        showToast('Audit Report Downloaded: YARDLINE_Audit_May2025.pdf', 'success');
+      }, 1000);
+    }
+
+    function previewCustomerPortal() {
+      switchRole('Customer Portal');
+      switchScreen('dashboard');
+      showToast('Now viewing Customer Portal view for Vanguard Infrastructure.', 'info');
+    }
+
+    /* Toast Notification Utility */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      
+      const colors = {
+        success: 'bg-command-900 border-emerald-500/60 text-emerald-300',
+        info: 'bg-command-900 border-hazard-500/60 text-hazard-300',
+        critical: 'bg-command-900 border-red-500/60 text-red-300'
+      };
+
+      toast.className = `p-3 rounded-lg border hud-border shadow-2xl flex items-center gap-3 text-xs font-mono pointer-events-auto transition-all transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `
+        <i class="fa-solid fa-satellite-dish text-hazard-500"></i>
+        <span>${message}</span>
+      `;
+
+      container.appendChild(toast);
+
+      // Animate in
+      setTimeout(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      }, 10);
+
+      // Animate out
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 4000);
+    }
+
+    /* Filter Table Helpers */
+    function searchAssetsTable(term) {
+      const q = term.toLowerCase();
+      const filtered = demoAssets.filter(a => 
+        a.name.toLowerCase().includes(q) || 
+        a.id.toLowerCase().includes(q) ||
+        a.site.toLowerCase().includes(q) ||
+        a.category.toLowerCase().includes(q)
+      );
+      document.getElementById('inventoryCountDisplay').innerText = filtered.length;
+      
+      const container = document.getElementById('assetGridContainer');
+      if (container) {
+        // Simple re-render with filtered subset
+        const old = demoAssets;
+        // Temporarily display filtered
+        container.innerHTML = filtered.map(asset => `
+          <div class="bg-command-900 hud-border rounded-xl overflow-hidden hover:border-slate-600 transition-all flex flex-col justify-between">
+            <div class="relative h-44 overflow-hidden">
+              <img src="${asset.image}" alt="${asset.name}" class="w-full h-full object-cover">
+              <div class="absolute inset-0 bg-gradient-to-t from-command-900 via-transparent to-transparent"></div>
+              <div class="absolute top-3 left-3 flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500 text-black">${asset.status}</span>
+                <span class="px-2 py-0.5 rounded bg-command-950/80 backdrop-blur text-[10px] font-mono text-slate-300 border border-command-700">${asset.category}</span>
+              </div>
+              <div class="absolute bottom-2 left-3 right-3 flex items-center justify-between text-xs font-mono">
+                <span class="text-white font-bold text-sm">${asset.name}</span>
+                <span class="text-hazard-400 font-bold">${asset.id}</span>
+              </div>
+            </div>
+            <div class="p-4 space-y-2 font-mono text-xs">
+              <div class="flex justify-between text-slate-400"><span>Site:</span><span class="text-white">${asset.site}</span></div>
+              <div class="flex justify-between text-slate-400"><span>Hours:</span><span class="text-white">${asset.hours}h</span></div>
+            </div>
+            <div class="p-3 bg-command-950/60 border-t border-command-800">
+              <button onclick="openEquipmentModal('${asset.id}')" class="w-full py-1.5 rounded bg-command-800 hover:bg-command-700 text-white text-xs font-mono">Open Profile</button>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function filterAssetCategory(cat) {
+      if (cat === 'ALL') renderAssetInventory();
+      else searchAssetsTable(cat);
+    }
+
+    function filterAssetStatus(st) {
+      if (st === 'ALL') renderAssetInventory();
+      else searchAssetsTable(st);
+    }
+
+    function toggleAlertDrawer() {
+      switchScreen('alerts');
+    }
+
+    function exportAssetInventory() {
+      showToast('Exporting 142 Assets to CSV/JSON format...', 'info');
+      setTimeout(() => {
+        showToast('Download complete: YARDLINE_Master_Assets.csv', 'success');
+      }, 800);
+    }
+
+    function downloadChartData() {
+      showToast('Exporting 7-Day CAN-BUS Utilization CSV...', 'info');
+      setTimeout(() => {
+        showToast('Downloaded: YARDLINE_Weekly_Utilization.csv', 'success');
+      }, 700);
+    }
+
+    function downloadMachineLog() {
+      showToast('Generating 1Hz raw CAN telemetry CSV data dump...', 'info');
+      setTimeout(() => {
+        showToast('Downloaded: EX349_RawTelemetry_24h.csv', 'success');
+      }, 900);
+    }
+
+    function openAddAssetModal() {
+      alert('Adding New Heavy Asset Wizard: Connect OEM Telematics Gateway (CAT ProductLink, Komatsu KOMTRAX, John Deere JDLink or ISO 15143-3 / AEMP 2.0 Feed)');
+    }
+
+    function generateAuditPDF() {
+      showToast('Generating ESG Carbon Offset & Machinery Compliance PDF...', 'info');
+      setTimeout(() => {
+        showToast('Downloaded: YARDLINE_ESG_AustinCorridor.pdf', 'success');
+      }, 1000);
+    }
+
+    // Mobile Sidebar Toggle
+    document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+      const sb = document.getElementById('sidebar');
+      sb.classList.toggle('-translate-x-full');
+      sb.classList.toggle('absolute');
+      sb.classList.toggle('h-full');
+    });
+  </script>
+</body>
+</html>
